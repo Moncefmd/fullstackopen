@@ -1,0 +1,11 @@
+{
+  "name": "Part 15 Todo Sandbox",
+  "image": "node:26-bookworm",
+  "runArgs": ["--add-host=host.docker.internal:host-gateway"],
+  "customizations": {
+    "vscode": {
+      "extensions": ["saoudrizwan.claude-dev"]
+    }
+  },
+  "postCreateCommand": "npm install"
+}

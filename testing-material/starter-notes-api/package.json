@@ -1,0 +1,15 @@
+{
+  "name": "starter-notes-api",
+  "version": "1.0.0",
+  "description": "Zero-dependency TypeScript Notes HTTP API for Chapter 3 (Exercise 15.5) testing.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test src/notes.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "typescript": "^5.8.0"
+  }
+}
