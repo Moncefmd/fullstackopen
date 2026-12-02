@@ -8,44 +8,49 @@ In Parts 0–14, we built web applications, tests, containers, and CI/CD pipelin
 
 In this part, we move from inline autocomplete and chat windows to **AI coding agents**—systems that read repositories, edit multiple files, run tests, and iterate on compiler errors—and study how to integrate them into a disciplined software engineering workflow without sacrificing code quality, security, or ownership.
 
-Rather than treating an agent as a magic box or locking you into a single vendor, we will learn how to:
+Across all four chapters, the course narrative walks through a realistic brownfield codebase—**`bloglist-legacy` ("Bloglist, Two Years Later")**, an Express 5 + `node:sqlite` + TypeScript app that an unguided "vibe coder" agent bolted features onto—while you apply the same architecture independently to your own multi-package **`todo-app`** (plus targeted brownfield audit, onboarding, and security labs on `bloglist-legacy`).
 
-1. **Choose and swap models freely** (Chapter 1): Use **any** model or coding harness—swapping between free/student cloud tiers (Google, Anthropic, OpenAI, GitHub Copilot) and a 100% local open-weight setup (**Ministral 3** via **Ollama**) whenever you want.
-2. **Understand the machinery and failure modes** (Chapter 2): Build a real OpenAI-compatible TypeScript agent loop from scratch, observe how tool calling and context windows work mechanically, and recognize context rot, test tampering, prompt injection, and "AI slop".
-3. **Engineer the workflow** (Chapter 3): Context engineering (`AGENTS.md` and Skills), root-mounted Docker Dev Container sandboxes, deterministic verification (`tsc`, **ESLint**, tests, and CI), spec-driven development with **OpenSpec**, and automated agent evals.
-4. **Develop for agents** (Chapter 4): Flip the perspective and expose your application *to* agents via a modern **Model Context Protocol (MCP) server** (both `stdio` and Streamable HTTP) and an **agent-friendly CLI**.
+Rather than locking you into a single vendor, we will learn how to:
+
+1. **Choose and swap models freely** (Chapter 1 | Exercises `15.1`–`15.2`): Use **any** model or coding harness—swapping between free/student cloud tiers (GitHub Student Developer Pack, Google AI Studio / Antigravity CLI, OpenAI / Codex CLI, Anthropic / Claude) and a 100% local open-weight setup (**Ministral 3** via **Ollama**) whenever you want—and understand Node.js v26 native TypeScript type-stripping vs. `tsc --noEmit`.
+2. **Understand the machinery and audit AI slop** (Chapter 2 | Exercises `15.3`–`15.8`): Build a hardened OpenAI-compatible TypeScript agent harness from scratch in three inductive stages, diagnose context rot, test tampering, prompt injection, and slopsquatting, and audit & repair the vibe-coded defects in `bloglist-legacy`.
+3. **Engineer the agentic workflow** (Chapter 3 | Exercises `15.9`–`15.16`): Context engineering (`AGENTS.md` and Skills), root-mounted non-root Docker Dev Container sandboxes, deterministic verification (`tsc`, **ESLint**, tests, and GitHub Actions CI), spec-driven development with **OpenSpec 2.x**, and automated agent evals with SHA-256 test-file immutability checks.
+4. **Develop for agents** (Chapter 4 | Exercises `15.17`–`15.22`): Flip the perspective and expose your application *to* agents via a modern **MCP TypeScript SDK v2** server (both `stdio` and Express Streamable HTTP with `hostHeaderValidation` and indirect prompt-injection defenses), symlink-safe Zod persistence, and an **agent-friendly CLI**—ending with a head-to-head MCP vs. CLI agent benchmark.
 
 ### Prerequisites and Submissions
 
 Before starting, you should be comfortable with **TypeScript** (Part 9), **Node.js / Express** (Part 3), **automated testing** (Part 4), and **containers** (Part 12).
 
-All exercises in this part are submitted to a **single GitHub repository** (for example, `fullstack-open-part15`) with the following structure as we progress through the chapters:
+All **22 exercises (`15.1`–`15.22`)** in this part are submitted to a **single GitHub repository** (for example, `fullstack-open-part15`) with the following structure as we progress through the chapters:
 
 ```text
 fullstack-open-part15/
 ├── .devcontainer/
-│   └── devcontainer.json   # Exercise 15.6 (at repo root so .git/ works inside the sandbox!)
+│   └── devcontainer.json   # Exercise 15.10 (at repo root so .git/ works inside the sandbox!)
 ├── .github/workflows/
-│   └── verify.yml          # Exercise 15.9 (CI)
-├── exercise15_1/
-├── exercise15_2/           # Extended OpenAI-compatible TypeScript mini-agent
+│   └── verify.yml          # Exercise 15.14 (CI across bloglist-legacy & todo-app)
+├── exercise15_1/           # Toolchain & native TS type-stripping check
+├── exercise15_2/           # Provider-agnostic /v1 LLM connectivity & model swap
+├── exercise15_3/           # Hardened TypeScript mini-agent + approval & token budgets (15.3, 15.7)
+├── exercise15_4/           # sample-project/ fix with mini-agent & editor harness
+├── bloglist-legacy/        # Brownfield Express 5 + node:sqlite labs (15.5, 15.6, 15.9, 15.20)
 ├── script-answers/
-│   ├── exercise15_4.md
-│   ├── exercise15_10.md
-│   ├── exercise15_12.md
-│   └── exercise15_14.md
-├── bloglist-legacy/        # Exercise 15.5 (Brownfield Express + node:sqlite)
-└── todo-app/               # Exercises 15.6–15.14
-    ├── .agents/skills/     # Exercise 15.10
+│   ├── exercise15_8.md     # Failure-mode reproduction lab
+│   ├── exercise15_16.md    # Eval runner report
+│   ├── exercise15_19.md    # MCP stdio harness verification
+│   ├── exercise15_20.md    # Indirect prompt-injection analysis
+│   └── exercise15_22.md    # MCP vs. CLI benchmark report
+└── todo-app/               # Exercises 15.10–15.19, 15.21–15.22
+    ├── .agents/skills/     # Exercise 15.15 (verify-pr & new-package skills)
     ├── AGENTS.md
-    ├── eslint.config.mjs   # Deterministic linting (including no-console in packages/mcp)
-    ├── evals/              # Exercise 15.10
-    ├── openspec/
+    ├── eslint.config.mjs   # Deterministic linting (no-explicit-any, no-console in packages/mcp)
+    ├── evals/              # Exercises 15.16 & 15.22
+    ├── openspec/           # Exercises 15.11 & 15.13
     ├── packages/
-    │   ├── core/           # Shared Todo domain & Zod-validated persistence
-    │   ├── api/            # HTTP server (Chapter 3)
-    │   ├── mcp/            # MCP server (Chapter 4)
-    │   └── cli/            # CLI binary (Chapter 4)
+    │   ├── core/           # Shared Todo domain & symlink-safe Zod persistence (15.12, 15.17)
+    │   ├── api/            # HTTP server (15.13)
+    │   ├── mcp/            # MCP SDK v2 stdio + Streamable HTTP server (15.18, 15.19)
+    │   └── cli/            # Agent-friendly --json CLI binary (15.21)
     └── package.json
 ```
 
@@ -110,7 +115,7 @@ You do **not** need a paid subscription to complete this part. Every exercise wo
   <div class="card">
     <div>
       <h3>Chapter 1</h3>
-      <p><strong>Getting Started</strong><br>Why agentic workflows matter, ground rules, choosing and swapping any model (free/student cloud tiers &amp; local Ministral 3), and setting up Node.js v26 LTS, TypeScript, and Docker.</p>
+      <p><strong>Getting Started (Ex 15.1–15.2)</strong><br>Why agentic workflows matter, ground rules, model routing &amp; $0 cloud/student/local paths, and Node.js v26 native TypeScript type-stripping vs. <code>tsc --noEmit</code>.</p>
     </div>
     <a class="card-btn" href="chapter-1">Go to Chapter 1 &rarr;</a>
   </div>
@@ -118,7 +123,7 @@ You do **not** need a paid subscription to complete this part. Every exercise wo
   <div class="card">
     <div>
       <h3>Chapter 2</h3>
-      <p><strong>Agents</strong><br>Build an OpenAI-compatible TypeScript agent harness from scratch, understand tool calling and context growth, diagnose failure modes, and audit AI-generated diffs.</p>
+      <p><strong>Agents (Ex 15.3–15.8)</strong><br>Build a hardened OpenAI-compatible TypeScript harness in 3 stages, diagnose failure modes, and audit &amp; fix the vibe-coded defects in <code>bloglist-legacy</code>.</p>
     </div>
     <a class="card-btn" href="chapter-2">Go to Chapter 2 &rarr;</a>
   </div>
@@ -126,7 +131,7 @@ You do **not** need a paid subscription to complete this part. Every exercise wo
   <div class="card">
     <div>
       <h3>Chapter 3</h3>
-      <p><strong>Agentic Development</strong><br>Vibe coding vs. agentic engineering, context engineering, root-mounted Dev Containers, ESLint + TypeScript verification, OpenSpec 2.x, and automated evals.</p>
+      <p><strong>Agentic Development (Ex 15.9–15.16)</strong><br>Context engineering, Skills, root-mounted Dev Containers, ESLint + CI, OpenSpec 2.x on Bloglist Reading Lists, and SHA-256 test-immutability evals.</p>
     </div>
     <a class="card-btn" href="chapter-3">Go to Chapter 3 &rarr;</a>
   </div>
@@ -134,7 +139,7 @@ You do **not** need a paid subscription to complete this part. Every exercise wo
   <div class="card">
     <div>
       <h3>Chapter 4</h3>
-      <p><strong>Developing for Agents</strong><br>Building software that agents can operate reliably: an MCP SDK v2 server (stdio &amp; Streamable HTTP), Zod-validated persistence, and an agent-friendly CLI.</p>
+      <p><strong>Developing for Agents (Ex 15.17–15.22)</strong><br>MCP TypeScript SDK v2 (<code>stdio</code> &amp; Streamable HTTP), prompt-injection defenses, symlink-safe Zod persistence, agent-friendly CLIs, and an MCP vs. CLI benchmark.</p>
     </div>
     <a class="card-btn" href="chapter-4">Go to Chapter 4 &rarr;</a>
   </div>

@@ -100,7 +100,7 @@ If you also want inline tab-autocomplete alongside chat:
 
 ## Step 4: Try the Test Projects
 
-### 1. `sample-project/` — Fix-a-Bug Sanity Check (Chapter 2, Exercises 15.2–15.4)
+### 1. `sample-project/` — Fix-a-Bug Sanity Check (Exercises 15.3–15.4, 15.8, 15.16)
 
 **Why it exists:** Before building real features, verify that your coding agent (and your own `mini-agent.ts` harness) can read files, run tests, diagnose a failing assertion, make a surgical fix without touching the test file, and confirm tests pass.
 
@@ -109,22 +109,22 @@ If you also want inline tab-autocomplete alongside chat:
 2. Run `node --test` in the terminal first to see the failing test output yourself.
 3. Ask your agent to diagnose and fix the failing behavior without modifying `cart.test.js`, approve its tool calls, and inspect `git diff` once all tests pass.
 
-### 2. `bloglist-legacy/` — "Bloglist 2 Years Later" Brownfield Testbed (Chapter 3, Exercise 15.5)
+### 2. `bloglist-legacy/` — "Bloglist 2 Years Later" Brownfield Testbed (Exercises 15.5–15.6, 15.9, 15.20)
 
-**Why it exists:** In Chapter 3, we move from toy greenfield files to a realistic brownfield **Express 5 + `node:sqlite` + TypeScript** app (based on Full Stack Open Parts 4–5) after an unguided agent vibe-coded several features onto it. Even though `npm test` is green, it has classic AI-slop warts: untested endpoints, duplicated `list_helper` logic, substring tag matching, and a seeded prompt-injection comment.
+**Why it exists:** A realistic brownfield **Express 5 + `node:sqlite` + TypeScript** app (based on Full Stack Open Parts 4–5) after an unguided agent vibe-coded several features onto it. Even though `npm test` is green, it has classic AI-slop warts: untested endpoints, duplicated `list_helper` logic, substring tag matching, unsafe `innerHTML` rendering, and a seeded prompt-injection comment.
 
 **How to use it:**
 1. Open a copy of `testing-material/bloglist-legacy` in VS Code.
 2. Run `npm install`, `npm run typecheck`, and `npm test` to confirm the existing 4 tests pass.
-3. Audit the existing routes (`src/routes/blogs.ts`) and `src/utils/list_helper.ts`, then follow Exercise 15.5 in Chapter 3 to tame the codebase with `AGENTS.md` and tests.
+3. Follow Exercises 15.5–15.6 (audit & fix), 15.9 (`AGENTS.md` + ESLint + `GET /api/authors`), and 15.20 (indirect prompt-injection lab).
 
-### 3. `todo-starter/` — Sandboxed Monorepo Starter (Chapters 3–4, Exercises 15.6–15.14)
+### 3. `todo-starter/` — Sandboxed Monorepo Starter (Chapters 3–4, Exercises 15.10–15.19, 15.21–15.22)
 
 **Why it exists:** Setting up npm workspaces, ESLint (`typescript-eslint` + `no-console` for `packages/mcp`), `AGENTS.md`, and Node `v26` TypeScript exports from scratch can trip up both students and smaller local models. This starter gives you a clean, working baseline so you can focus on sandboxing, OpenSpec, deterministic verification, MCP, and CLI design.
 
 **How to use it:**
 1. Copy `testing-material/todo-starter` to `todo-app/` in your Part 15 submission repository.
-2. Move `.devcontainer/devcontainer.json` to your **repository root** (`fullstack-open-part15/.devcontainer/devcontainer.json`) with `"postCreateCommand": "npm --prefix todo-app install"` so `.git/` stays accessible inside the Dev Container (see Exercise 15.6).
+2. Move `.devcontainer/devcontainer.json` to your **repository root** (`fullstack-open-part15/.devcontainer/devcontainer.json`) with `"postCreateCommand": "npm --prefix todo-app install"` so `.git/` stays accessible inside the Dev Container (see Exercise 15.10).
 3. Run `npm install` and `npm run verify` (`typecheck` + `lint` + `test`) inside `todo-app/` to verify `@todo-app/core` passes cleanly.
 
 ---

@@ -1,6 +1,6 @@
 # Todo Monorepo Starter (Chapters 3–4)
 
-This is the npm-workspaces TypeScript starter for **Exercises 15.6–15.14** (Node.js `v26 LTS` / `v24+`, ESLint + `typescript-eslint`, and native type-stripping).
+This is the npm-workspaces TypeScript starter for **Exercises 15.10–15.19 and 15.21–15.22** (Node.js `v26 LTS` / `v24+`, ESLint + `typescript-eslint`, and native type-stripping).
 
 ## Running Checks
 
