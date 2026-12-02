@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { z } from 'zod';
 
@@ -11,23 +11,37 @@ export function resolveSafeDataPath(baseDir: string, targetPath: string): string
   const realBase = realpathSync(baseDir);
   const candidate = path.resolve(realBase, targetPath);
 
-  if (!isWithinBase(realBase, candidate)) {
+  if (!isWithinBase(realBase, candidate) || path.relative(realBase, candidate) === '') {
     throw new Error(`Path escapes allowed data directory: ${targetPath}`);
   }
 
-  const parentDir = path.dirname(candidate);
-  if (existsSync(parentDir)) {
-    const realParent = realpathSync(parentDir);
-    if (!isWithinBase(realBase, realParent)) {
-      throw new Error(`Parent symlink escapes allowed data directory: ${targetPath}`);
+  let ancestor = path.dirname(candidate);
+  while (!existsSync(ancestor)) {
+    const next = path.dirname(ancestor);
+    if (next === ancestor) break;
+    ancestor = next;
+  }
+  const realAncestor = realpathSync(ancestor);
+  if (!isWithinBase(realBase, realAncestor)) {
+    throw new Error(`Parent symlink escapes allowed data directory: ${targetPath}`);
+  }
+
+  let candidateLstat: ReturnType<typeof lstatSync> | undefined;
+  try {
+    candidateLstat = lstatSync(candidate);
+  } catch (err) {
+    if (!(err instanceof Error && 'code' in err && err.code === 'ENOENT')) {
+      throw err;
     }
   }
 
   if (existsSync(candidate)) {
     const realCandidate = realpathSync(candidate);
-    if (!isWithinBase(realBase, realCandidate)) {
+    if (!isWithinBase(realBase, realCandidate) || path.relative(realBase, realCandidate) === '') {
       throw new Error(`Symlink escapes allowed data directory: ${targetPath}`);
     }
+  } else if (candidateLstat?.isSymbolicLink()) {
+    throw new Error(`Symlink escapes or is broken in allowed data directory: ${targetPath}`);
   }
 
   return candidate;

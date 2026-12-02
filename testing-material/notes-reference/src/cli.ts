@@ -4,7 +4,7 @@ import { NotesService } from './notes-service.ts';
 const HELP_TEXT = `Usage: node src/cli.ts <command> [options]
 
 Commands:
-  list    [--important true|false] [--tag <tag>] [--limit <n>] [--json]
+  list    [--important] [--tag <tag>] [--limit <n>] [--json]
   add     --content "<text>" [--important] [--tag <tag>] [--json]
   delete  --id <id> [--dry-run] [--json]
 
@@ -17,13 +17,6 @@ Examples:
   node src/cli.ts list --tag review --limit 10 --json
   node src/cli.ts delete --id a1b2c3d4 --dry-run --json`;
 
-function parseBooleanOption(raw: string | undefined): boolean | undefined {
-  if (raw === undefined) return undefined;
-  if (raw === 'true') return true;
-  if (raw === 'false') return false;
-  throw new Error(`Expected "true" or "false", got: ${raw}`);
-}
-
 function main(): void {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -31,7 +24,7 @@ function main(): void {
       help: { type: 'boolean', short: 'h', default: false },
       json: { type: 'boolean', default: false },
       content: { type: 'string' },
-      important: { type: 'string' },
+      important: { type: 'boolean' },
       tag: { type: 'string', multiple: true },
       limit: { type: 'string' },
       id: { type: 'string' },
@@ -45,17 +38,21 @@ function main(): void {
     process.exit(0);
   }
 
+  if (positionals.length > 1) {
+    throw new Error(`Unexpected argument: ${positionals[1]}`);
+  }
+
   const dataDir = process.env.NOTES_DATA_DIR;
   const fileName = process.env.NOTES_FILE ?? 'notes.json';
   const service = dataDir ? new NotesService({ dataDir, fileName }) : new NotesService();
 
   if (command === 'list') {
-    const important = parseBooleanOption(values.important);
+    const important = values.important;
     const limit = values.limit !== undefined ? Number(values.limit) : undefined;
     if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
       throw new Error(`Invalid --limit value: ${values.limit}`);
     }
-    const notes = service.list({ important, tag: values.tag?.[0], limit });
+    const notes = service.list({ important, tags: values.tag, limit });
     if (values.json) {
       console.log(JSON.stringify({ notes }));
     } else {
@@ -72,7 +69,7 @@ function main(): void {
     if (!values.content) {
       throw new Error('Missing required option: --content');
     }
-    const important = parseBooleanOption(values.important) ?? false;
+    const important = values.important ?? false;
     const note = service.create({
       content: values.content,
       important,

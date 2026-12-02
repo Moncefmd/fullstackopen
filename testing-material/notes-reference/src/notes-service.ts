@@ -17,6 +17,7 @@ export const NoteListSchema = z.array(NoteSchema);
 export interface ListNotesFilter {
   important?: boolean;
   tag?: string;
+  tags?: string[];
   limit?: number;
 }
 
@@ -73,9 +74,12 @@ export class NotesService {
     if (filter.important !== undefined) {
       result = result.filter((n) => n.important === filter.important);
     }
-    if (filter.tag !== undefined && filter.tag.trim().length > 0) {
-      const targetTag = filter.tag.trim().toLowerCase();
-      result = result.filter((n) => n.tags.includes(targetTag));
+    const requestedTags = normalizeTags([
+      ...(filter.tag !== undefined ? [filter.tag] : []),
+      ...(filter.tags ?? []),
+    ]);
+    if (requestedTags.length > 0) {
+      result = result.filter((n) => requestedTags.every((t) => n.tags.includes(t)));
     }
     if (filter.limit !== undefined) {
       const bounded = Math.max(1, Math.min(100, filter.limit));
