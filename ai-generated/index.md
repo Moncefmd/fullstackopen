@@ -4,13 +4,16 @@ Welcome to Part 15 of [Full Stack Open](https://fullstackopen.com/), dedicated t
 
 ## Overview
 
-In Parts 0–14, we built web applications, tests, containers, and CI/CD pipelines by hand. In this part, we look at how **AI coding agents** fit into that same engineering workflow—and just as importantly, where they go wrong when left unsupervised.
+In Parts 0–14, we built web applications, tests, containers, and CI/CD pipelines by hand. In Part 1d, we also took a brief look at using language models as a "copilot" while remembering Brian Kernighan's debugging law: *if you cannot understand the code you wrote, you cannot debug it*.
 
-Rather than treating an agent as a magic box, we will learn how to:
+In this part, we move from inline autocomplete and chat windows to **AI coding agents**—systems that read repositories, edit multiple files, run tests, and iterate on compiler errors—and study how to integrate them into a disciplined software engineering workflow without sacrificing code quality, security, or ownership.
 
-1. **Understand the machinery** (Chapter 2): What an agent actually is (an LLM wrapped in a tool loop), why it fails, and how to run a free, private local agent (**Ministral 3** via **Ollama**) in VS Code.
-2. **Engineer the workflow** (Chapter 3): Context engineering, sandboxing with Docker Dev Containers, deterministic verification, and spec-driven development with **OpenSpec** while building a database-free TypeScript Todo application.
-3. **Develop for agents** (Chapter 4): Exposing that same Todo application to agents via a **Model Context Protocol (MCP) server** and an **agent-friendly CLI**.
+Rather than treating an agent as a magic box or locking you into a single vendor, we will learn how to:
+
+1. **Choose and swap models freely** (Chapter 1): Use **any** model or coding harness—swapping between free/student cloud tiers (Google, Anthropic, OpenAI, GitHub Copilot) and a 100% local open-weight setup (**Ministral 3** via **Ollama**) whenever you want.
+2. **Understand the machinery and failure modes** (Chapter 2): Build a real OpenAI-compatible TypeScript agent loop from scratch, observe how tool calling and context windows work mechanically, and recognize context rot, test tampering, prompt injection, and "AI slop".
+3. **Engineer the workflow** (Chapter 3): Context engineering (`AGENTS.md` and Skills), root-mounted Docker Dev Container sandboxes, deterministic verification (`tsc`, **ESLint**, tests, and CI), spec-driven development with **OpenSpec**, and automated agent evals.
+4. **Develop for agents** (Chapter 4): Flip the perspective and expose your application *to* agents via a modern **Model Context Protocol (MCP) server** (both `stdio` and Streamable HTTP) and an **agent-friendly CLI**.
 
 ### Prerequisites and Submissions
 
@@ -20,10 +23,12 @@ All exercises in this part are submitted to a **single GitHub repository** (for 
 
 ```text
 fullstack-open-part15/
+├── .devcontainer/
+│   └── devcontainer.json   # Exercise 15.6 (at repo root so .git/ works inside the sandbox!)
 ├── .github/workflows/
-│   └── verify.yml          # Exercise 15.8 (CI)
+│   └── verify.yml          # Exercise 15.9 (CI)
 ├── exercise15_1/
-├── exercise15_2/
+├── exercise15_2/           # Extended OpenAI-compatible TypeScript mini-agent
 ├── script-answers/
 │   ├── exercise15_4.md
 │   ├── exercise15_10.md
@@ -32,19 +37,19 @@ fullstack-open-part15/
 ├── starter-notes-api/      # Exercise 15.5
 └── todo-app/               # Exercises 15.6–15.14
     ├── .agents/skills/     # Exercise 15.10
-    ├── .devcontainer/
     ├── AGENTS.md
+    ├── eslint.config.mjs   # Deterministic linting (including no-console in packages/mcp)
     ├── evals/              # Exercise 15.10
     ├── openspec/
     ├── packages/
-    │   ├── core/           # Shared Todo domain & service (no DB)
+    │   ├── core/           # Shared Todo domain & Zod-validated persistence
     │   ├── api/            # HTTP server (Chapter 3)
     │   ├── mcp/            # MCP server (Chapter 4)
     │   └── cli/            # CLI binary (Chapter 4)
     └── package.json
 ```
 
-You do **not** need paid access to GitHub Copilot, Claude, or Gemini to complete this part. Every exercise can be done using a local model on your own machine.
+You do **not** need a paid subscription to complete this part. Every exercise works with free/student cloud tiers **or** 100% locally on your own machine using Ollama + Ministral 3—and you can switch models between exercises (or even mid-exercise) without changing your workflow.
 
 ## Chapters
 
@@ -105,7 +110,7 @@ You do **not** need paid access to GitHub Copilot, Claude, or Gemini to complete
   <div class="card">
     <div>
       <h3>Chapter 1</h3>
-      <p><strong>Getting Started</strong><br>Why agentic workflows matter, course AI rules, and setting up your Node.js v26 LTS and Docker environment.</p>
+      <p><strong>Getting Started</strong><br>Why agentic workflows matter, ground rules, choosing and swapping any model (free/student cloud tiers &amp; local Ministral 3), and setting up Node.js v26 LTS, TypeScript, and Docker.</p>
     </div>
     <a class="card-btn" href="chapter-1">Go to Chapter 1 &rarr;</a>
   </div>
@@ -113,7 +118,7 @@ You do **not** need paid access to GitHub Copilot, Claude, or Gemini to complete
   <div class="card">
     <div>
       <h3>Chapter 2</h3>
-      <p><strong>Agents</strong><br>What an agent actually is (LLM + harness), how tool calling works, why agents fail, industry examples, and setting up Ministral 3 locally.</p>
+      <p><strong>Agents</strong><br>Build an OpenAI-compatible TypeScript agent harness from scratch, understand tool calling and context growth, diagnose failure modes, and audit AI-generated diffs.</p>
     </div>
     <a class="card-btn" href="chapter-2">Go to Chapter 2 &rarr;</a>
   </div>
@@ -121,7 +126,7 @@ You do **not** need paid access to GitHub Copilot, Claude, or Gemini to complete
   <div class="card">
     <div>
       <h3>Chapter 3</h3>
-      <p><strong>Agentic Development</strong><br>Vibe coding vs. engineering, context engineering, Dev Container sandboxes, deterministic verification, OpenSpec, and the Todo app.</p>
+      <p><strong>Agentic Development</strong><br>Vibe coding vs. agentic engineering, context engineering, root-mounted Dev Containers, ESLint + TypeScript verification, OpenSpec 2.x, and automated evals.</p>
     </div>
     <a class="card-btn" href="chapter-3">Go to Chapter 3 &rarr;</a>
   </div>
@@ -129,7 +134,7 @@ You do **not** need paid access to GitHub Copilot, Claude, or Gemini to complete
   <div class="card">
     <div>
       <h3>Chapter 4</h3>
-      <p><strong>Developing for Agents</strong><br>Building software that agents can use reliably: an MCP server and an agent-friendly CLI for our Todo app.</p>
+      <p><strong>Developing for Agents</strong><br>Building software that agents can operate reliably: an MCP SDK v2 server (stdio &amp; Streamable HTTP), Zod-validated persistence, and an agent-friendly CLI.</p>
     </div>
     <a class="card-btn" href="chapter-4">Go to Chapter 4 &rarr;</a>
   </div>
