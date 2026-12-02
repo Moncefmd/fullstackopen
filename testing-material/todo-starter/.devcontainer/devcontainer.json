@@ -1,11 +1,12 @@
 {
-  "name": "Part 15 Todo Sandbox",
+  "name": "Part 15 Agent Sandbox",
   "image": "node:26-bookworm",
+  "remoteUser": "node",
   "runArgs": ["--add-host=host.docker.internal:host-gateway"],
   "customizations": {
     "vscode": {
       "extensions": ["saoudrizwan.claude-dev"]
     }
   },
-  "postCreateCommand": "npm install"
+  "postCreateCommand": "npm --prefix todo-app install"
 }
