@@ -34,7 +34,7 @@ fullstack-open-part15/
 │   ├── exercise15_10.md
 │   ├── exercise15_12.md
 │   └── exercise15_14.md
-├── starter-notes-api/      # Exercise 15.5
+├── bloglist-legacy/        # Exercise 15.5 (Brownfield Express + node:sqlite)
 └── todo-app/               # Exercises 15.6–15.14
     ├── .agents/skills/     # Exercise 15.10
     ├── AGENTS.md

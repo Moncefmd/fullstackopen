@@ -146,7 +146,7 @@ When exposing an MCP server over HTTP instead of `stdio`, three web-security rul
 
 1. **Authentication & least-privilege scopes:** Require OAuth 2.1 / Bearer tokens on `/mcp` and scope what each token can do (e.g., `todos:read` vs. `todos:write`).
 2. **DNS-rebinding protection (`hostHeaderValidation`):** Even for an HTTP MCP server bound to `127.0.0.1`, a malicious webpage in your browser can attempt DNS rebinding to send requests to `localhost`. Always validate the `Host` and `Origin` headers (SDK v2's Express adapter provides host-header validation helpers out of the box).
-3. **Indirect prompt injection via tool outputs:** Remember that every string returned by a tool (such as a bookmark title, a GitHub issue body, or a shared todo note) flows straight back into the model's context window. Treat untrusted data returned from tools as data, never as instructions—and pair destructive tools (`delete_*`) with `destructiveHint: true` and explicit user confirmation.
+3. **Indirect prompt injection via tool outputs:** Remember that every string returned by a tool (such as a bookmark title, a GitHub issue body, or a blog comment—like the seeded comment on blog 1 in `testing-material/bloglist-legacy/`) flows straight back into the model's context window. Treat untrusted data returned from tools as data, never as instructions—and pair destructive tools (`delete_*`) with `destructiveHint: true` and explicit user confirmation.
 
 ### Debugging with MCP Inspector & Automated Tests
 

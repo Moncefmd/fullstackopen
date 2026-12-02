@@ -17,15 +17,15 @@ Now try the opposite: start from an empty folder with no tests, no specs, and no
 
 Let's experience the well-scoped version first so we can feel the difference.
 
-### Exercise 15.5: Vibe a Feature onto a Tested Starter App
+### Exercise 15.5: Tame a Vibe-Coded Brownfield App (`bloglist-legacy`)
 
-Copy `testing-material/starter-notes-api` into `starter-notes-api/` inside your Part 15 submission repository.
+Copy `testing-material/bloglist-legacy/` into `bloglist-legacy/` inside your Part 15 submission repository. This is a classic Full Stack Open **Bloglist** (`Express 5` + `node:sqlite` + TypeScript) after an unguided agent vibe-coded several features onto it.
 
-1. Run `npm install`, `npm run typecheck`, and `npm test` in `starter-notes-api/` to confirm all 3 existing tests pass.
-2. Open a fresh agent session (using whichever model/provider you prefer) and ask it to add **case-insensitive tag filtering** (`GET /notes?tag=work`) plus integration tests in `src/notes.test.ts` covering matching tags, non-matching tags, and no `tag` query parameter.
-3. Let the agent iterate on `npm test` and `npm run typecheck` until every check passes.
-4. Review the full `git diff` yourself before committing. Did the agent keep the code clean and reuse existing helpers, or did it touch unrelated lines or weaken existing assertions?
-
+1. Run `npm install`, `npm run typecheck`, and `npm test` in `bloglist-legacy/` to confirm the 4 existing tests pass.
+2. Inspect `src/routes/blogs.ts`, `src/utils/list_helper.ts`, and `public/index.html` yourself. Spot at least **two** AI-slop issues (for example: `GET /api/blogs/summary` duplicating `list_helper`, `GET /api/blogs?tag=` doing a loose `LIKE '%tag%'` substring match, untested endpoints, or `innerHTML` XSS in `public/index.html`).
+3. Add a concise `AGENTS.md` at `bloglist-legacy/AGENTS.md` instructing agents to reuse `src/utils/list_helper.ts` and `userExtractor` and to always add Supertest integration tests for new/fixed behavior.
+4. Use your coding agent to fix the tag-filtering bug (exact, case-insensitive tag matching) **and** add Supertest integration tests in `src/blogs.test.ts` covering `?tag=` filtering and `GET /api/blogs/:id/comments`.
+5. Review the full `git diff` yourself before committing to confirm the agent reused existing patterns and did not weaken any existing assertions.
 ---
 
 ## Context Engineering

@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import request from 'supertest';
+import { createApp } from './app.ts';
+import { createDatabase, seedDatabase } from './db.ts';
+import { favoriteBlog, mostBlogs, totalLikes } from './utils/list_helper.ts';
+
+function setupTestApp() {
+  const db = createDatabase(':memory:');
+  seedDatabase(db);
+  return createApp(db);
+}
+
+test('list_helper calculates totalLikes, favoriteBlog, and mostBlogs', () => {
+  const sample = [
+    { title: 'A', author: 'Alice', likes: 3 },
+    { title: 'B', author: 'Bob', likes: 10 },
+    { title: 'C', author: 'Bob', likes: 2 },
+  ];
+  assert.equal(totalLikes(sample), 15);
+  assert.equal(favoriteBlog(sample)?.title, 'B');
+  assert.deepEqual(mostBlogs(sample), { author: 'Bob', blogs: 2 });
+});
+
+test('GET /api/blogs returns seeded blogs', async () => {
+  const app = setupTestApp();
+  const res = await request(app).get('/api/blogs').expect(200);
+  assert.equal(res.body.length, 3);
+});
+
+test('POST /api/blogs requires auth and creates a blog when authenticated', async () => {
+  const app = setupTestApp();
+  await request(app)
+    .post('/api/blogs')
+    .send({ title: 'Unauthorized', url: 'https://example.com' })
+    .expect(401);
+
+  const login = await request(app)
+    .post('/api/login')
+    .send({ username: 'alice', password: 'sekret' })
+    .expect(200);
+
+  const created = await request(app)
+    .post('/api/blogs')
+    .set('Authorization', `Bearer ${login.body.token}`)
+    .send({ title: 'TypeScript 5.8', author: 'Alice', url: 'https://typescriptlang.org', likes: 4 })
+    .expect(201);
+
+  assert.equal(created.body.title, 'TypeScript 5.8');
+});
+
+test('DELETE /api/blogs/:id rejects non-owner with 403 and allows owner', async () => {
+  const app = setupTestApp();
+  const bobLogin = await request(app)
+    .post('/api/login')
+    .send({ username: 'bob', password: 'builder' })
+    .expect(200);
+
+  // Blog 1 belongs to alice
+  await request(app)
+    .delete('/api/blogs/1')
+    .set('Authorization', `Bearer ${bobLogin.body.token}`)
+    .expect(403);
+
+  const aliceLogin = await request(app)
+    .post('/api/login')
+    .send({ username: 'alice', password: 'sekret' })
+    .expect(200);
+
+  await request(app)
+    .delete('/api/blogs/1')
+    .set('Authorization', `Bearer ${aliceLogin.body.token}`)
+    .expect(204);
+});

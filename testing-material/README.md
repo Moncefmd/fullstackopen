@@ -109,14 +109,14 @@ If you also want inline tab-autocomplete alongside chat:
 2. Run `node --test` in the terminal first to see the failing test output yourself.
 3. Ask your agent to diagnose and fix the failing behavior without modifying `cart.test.js`, approve its tool calls, and inspect `git diff` once all tests pass.
 
-### 2. `starter-notes-api/` — Vibe-a-Feature Testbed (Chapter 3, Exercise 15.5)
+### 2. `bloglist-legacy/` — "Bloglist 2 Years Later" Brownfield Testbed (Chapter 3, Exercise 15.5)
 
-**Why it exists:** In Chapter 3, we explore why "vibe coding" a new feature works well *when* a codebase already has clean types and a passing test suite. This TypeScript HTTP API lets you test that loop immediately.
+**Why it exists:** In Chapter 3, we move from toy greenfield files to a realistic brownfield **Express 5 + `node:sqlite` + TypeScript** app (based on Full Stack Open Parts 4–5) after an unguided agent vibe-coded several features onto it. Even though `npm test` is green, it has classic AI-slop warts: untested endpoints, duplicated `list_helper` logic, substring tag matching, and a seeded prompt-injection comment.
 
 **How to use it:**
-1. Open a copy of `testing-material/starter-notes-api` in VS Code.
-2. Run `npm install`, `npm run typecheck`, and `npm test` to confirm all 3 existing tests pass.
-3. Ask your agent to add case-insensitive tag filtering (`GET /notes?tag=work`) along with integration tests in `src/notes.test.ts`, and iterate until both `typecheck` and `test` pass.
+1. Open a copy of `testing-material/bloglist-legacy` in VS Code.
+2. Run `npm install`, `npm run typecheck`, and `npm test` to confirm the existing 4 tests pass.
+3. Audit the existing routes (`src/routes/blogs.ts`) and `src/utils/list_helper.ts`, then follow Exercise 15.5 in Chapter 3 to tame the codebase with `AGENTS.md` and tests.
 
 ### 3. `todo-starter/` — Sandboxed Monorepo Starter (Chapters 3–4, Exercises 15.6–15.14)
 
