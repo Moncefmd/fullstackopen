@@ -5,14 +5,22 @@
   "type": "module",
   "scripts": {
     "start": "node src/server.ts",
-    "typecheck": "tsc --noEmit",
-    "test": "node --test src/*.test.ts"
+    "dev:backend": "node --watch src/server.ts",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "typecheck": "tsc --noEmit && npm --prefix frontend run typecheck",
+    "test:backend": "node --test 'src/**/*.test.ts'",
+    "test:frontend": "npm --prefix frontend test",
+    "test": "npm run test:backend && npm run test:frontend",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "express": "^5.1.0",
-    "jsonwebtoken": "^9.0.2"
+    "jsonwebtoken": "^9.0.2",
+    "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.52.0",
     "@types/express": "^5.0.1",
     "@types/jsonwebtoken": "^9.0.9",
     "@types/node": "^24.0.0",

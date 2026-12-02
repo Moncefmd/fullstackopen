@@ -94,6 +94,14 @@ export function seedDatabase(db: DatabaseSync): void {
     Number(bob.lastInsertRowid),
     'algorithms,classic',
   );
+  insertBlog.run(
+    'Signals in Preact',
+    'Jason Miller',
+    'https://preactjs.com/guide/v10/signals/',
+    8,
+    Number(bob.lastInsertRowid),
+    'preact,ui',
+  );
 
   const insertComment = db.prepare(
     'INSERT INTO comments (blogId, content, createdAt) VALUES (?, ?, ?)',

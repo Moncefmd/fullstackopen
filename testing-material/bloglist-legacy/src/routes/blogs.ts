@@ -100,7 +100,12 @@ export function createBlogsRouter(db: DatabaseSync): Router {
       .run(title, author ?? 'Unknown', url, likes ?? 0, req.user!.id, req.body.tags ?? '');
 
     const created = db
-      .prepare('SELECT id, title, author, url, likes, userId, tags FROM blogs WHERE id = ?')
+      .prepare(
+        `SELECT b.id, b.title, b.author, b.url, b.likes, b.userId, b.tags, u.username, u.name as userName
+         FROM blogs b
+         JOIN users u ON b.userId = u.id
+         WHERE b.id = ?`,
+      )
       .get(Number(result.lastInsertRowid));
 
     res.status(201).json(created);

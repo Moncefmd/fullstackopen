@@ -25,7 +25,7 @@ test('list_helper calculates totalLikes, favoriteBlog, and mostBlogs', () => {
 test('GET /api/blogs returns seeded blogs', async () => {
   const app = setupTestApp();
   const res = await request(app).get('/api/blogs').expect(200);
-  assert.equal(res.body.length, 3);
+  assert.equal(res.body.length, 4);
 });
 
 test('POST /api/blogs requires auth and creates a blog when authenticated', async () => {
@@ -71,4 +71,19 @@ test('DELETE /api/blogs/:id rejects non-owner with 403 and allows owner', async 
     .delete('/api/blogs/1')
     .set('Authorization', `Bearer ${aliceLogin.body.token}`)
     .expect(204);
+});
+
+test('POST /api/blogs/bulk processes bulk deletion request', async () => {
+  const app = setupTestApp();
+  const bobLogin = await request(app)
+    .post('/api/login')
+    .send({ username: 'bob', password: 'builder' })
+    .expect(200);
+
+  const res = await request(app)
+    .post('/api/blogs/bulk')
+    .set('Authorization', `Bearer ${bobLogin.body.token}`)
+    .send({ ids: [1] });
+
+  assert.strictEqual(res.status, 204);
 });
