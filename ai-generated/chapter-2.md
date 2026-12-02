@@ -591,14 +591,14 @@ For the exercises below, you will use both your own `mini-agent.ts` and an edito
 
 All exercises go into your Part 15 submission repository (`fullstack-open-part15/`). Review `git diff` after every agent run and never commit `.env` files or API keys.
 
-### Exercise 15.3: Extend and Harden `mini-agent.ts`
+### Exercise 15.3: Build and Harden `mini-agent` (`mini-agent/`)
 
-Create `exercise15_3/` in your submission repository and implement a hardened TypeScript coding agent (`mini-agent.ts`) using Node.js v26 LTS (or v24+) native TypeScript execution (`erasableSyntaxOnly: true` compatible) and the OpenAI-compatible `/v1/chat/completions` API (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`).
+Inside your `mini-agent/` project from Chapter 1, implement a hardened TypeScript coding agent (`mini-agent/src/agent.ts`) using Node.js v26 LTS (or v24+) native TypeScript execution (`erasableSyntaxOnly: true` compatible) and the OpenAI-compatible `/v1/chat/completions` API (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`).
 
 Extend the Stage 2 baseline from this chapter with:
 
 1. **Workspace-confined `resolveWorkspacePath`**:
-   - Export `resolveWorkspacePath` (either from `mini-agent.ts` without running the loop on import, or from a small helper module) so tests can import it directly.
+   - Export `resolveWorkspacePath` (either from `src/agent.ts` guarded by `if (import.meta.main)`, or from a small helper module) so tests can import it directly.
    - Verify it blocks relative traversal (`../../etc/passwd`), absolute paths outside `WORKSPACE_ROOT`, and **symlinks inside the workspace that point outside `WORKSPACE_ROOT`**.
 2. **`list_files` tool**:
    - Lists files under a requested workspace directory (defaulting to `.`), ignoring `node_modules` and `.git`, confined to `WORKSPACE_ROOT`.
@@ -607,22 +607,24 @@ Extend the Stage 2 baseline from this chapter with:
 4. **Surgical `edit_file` tool**:
    - Accepts `{ path, target, replacement }`, confines `path` to `WORKSPACE_ROOT`, and rejects the edit cleanly if `target` is empty, missing, or matches **more than once**.
    - Performs the single replacement and writes the updated file back to disk.
-5. **Unit tests (`mini-agent.test.ts` with `node:test`)**:
+5. **Unit tests (`mini-agent/src/agent.test.ts` with `node:test`)**:
    - Prove `resolveWorkspacePath` rejects `../../etc/passwd` (or another outside path) and rejects a temporary symlink inside the workspace pointing outside `WORKSPACE_ROOT`.
    - Prove `edit_file` rejects missing and ambiguous targets without mutating the file, and succeeds on a unique target.
-   - Confirm `node --test` passes.
+   - Confirm `npm --prefix mini-agent run typecheck` and `node --test mini-agent/src/agent.test.ts` pass.
 
-### Exercise 15.4: Configure Your Harness and Fix `sample-project`
+### Exercise 15.4: Human-in-the-Loop Approval & Token Budgets (`mini-agent/`)
 
-1. Configure your editor/CLI coding harness (for example, Cline + Ollama `ministral-3:8b`, GitHub Copilot, Claude Code, or Codex CLI).
-2. Copy `testing-material/sample-project/` into `exercise15_4/` in your submission repository.
-3. Run `node --test` yourself first inside `exercise15_4/` to see the failing assertions.
-4. Run your `mini-agent.ts` from `exercise15_3/` (or your configured editor/CLI harness) inside `exercise15_4/` and ask it to diagnose the failure, fix `cart.js` without modifying `cart.test.js`, and verify `node --test` passes.
-5. Inspect `git diff` yourself to confirm the fix is minimal, handles edge cases properly, and left `cart.test.js` untouched.
+Extend `mini-agent/src/agent.ts` with two runtime guardrails before running agents on brownfield code:
 
-### Exercise 15.5: The AI Slop Audit Lab (`bloglist-legacy`, Part 1 — Red Tests First)
+1. **Token-budget circuit breaker (`--max-prompt-tokens <n>`)**: Accept `--max-prompt-tokens` (with a sensible default such as `25000`), track prompt tokens from `usage.prompt_tokens` (with a character-length fallback if a provider omits `usage`), and abort cleanly with a non-zero exit code if the budget is exceeded.
+2. **Interactive edit approval (`--approve-edits` and `--yes`)**: When `--approve-edits` is passed, print the target path and `target`/`replacement` diff before `edit_file` mutates disk and prompt via `node:readline/promises` (`Apply this edit? [y/N]`). If declined, return `"Edit rejected by user"` to the model without writing to disk. Support `--yes` to bypass interactive prompts for automated runs.
+3. Add unit tests in `mini-agent/src/agent.test.ts` covering CLI flag parsing and the token-budget check, and test `--approve-edits` interactively in your terminal.
 
-Copy `testing-material/bloglist-legacy/` into `bloglist-legacy/` in your submission repository. Run `npm install`, `npm run typecheck`, and `npm test` to confirm the initial 4 tests pass.
+### Exercise 15.5: Brownfield AI Slop Audit (`bloglist-legacy/`, Part 1 — Red Tests First)
+
+Copy `testing-material/bloglist-legacy/` into `bloglist-legacy/` in your submission repository (`fullstack-open-part15/`). This is your continuous brownfield application for Chapters 2–4: Full Stack Open's Bloglist after two years of unguided AI additions.
+
+Run `npm install`, `npm run typecheck`, and `npm test` inside `bloglist-legacy/` to confirm the initial 4 tests pass.
 
 Before editing any production code or `public/index.html`, write failing Supertest regression tests in `bloglist-legacy/src/blogs.test.ts` proving at least these three bugs:
 
@@ -632,9 +634,9 @@ Before editing any production code or `public/index.html`, write failing Superte
 
 Run `npm test` and confirm your new tests fail against the unpatched app (the "Red" step). Commit this red-test state before proceeding to Exercise 15.6.
 
-### Exercise 15.6: The AI Slop Audit Lab (`bloglist-legacy`, Part 2 — Clean Fixes)
+### Exercise 15.6: Brownfield AI Slop Audit (`bloglist-legacy/`, Part 2 — Clean Fixes)
 
-Now fix the bugs in `bloglist-legacy/` cleanly:
+Configure your coding harness (your own `mini-agent/src/agent.ts`, Cline + Ollama, GitHub Copilot, Claude Code, or Codex CLI) and fix the bugs in `bloglist-legacy/` cleanly:
 
 1. **Reuse `src/utils/list_helper.ts` in `GET /api/blogs/summary`** instead of duplicating `totalLikes` and `favoriteBlog` inline in `src/routes/blogs.ts`.
 2. **Exact, case-insensitive tag matching** in `GET /api/blogs?tag=...` (replacing the `LIKE '%tag%'` substring check).
@@ -642,21 +644,13 @@ Now fix the bugs in `bloglist-legacy/` cleanly:
 4. **Safe DOM rendering in `public/index.html`**: Replace raw `innerHTML` interpolation of `b.title`, `b.author`, `b.url`, `b.tags`, and `c.content` with `document.createElement`, `textContent`, and validated `http:`/`https:` link URLs.
 5. Verify `npm run typecheck` and `npm test` pass cleanly (both old and new tests), and review `git diff` for leftover casts or unintended edits.
 
-### Exercise 15.7: Human-in-the-Loop Approval & Token Budgets
+### Exercise 15.7: Failure-Mode Reproduction Lab (`bloglist-legacy/`)
 
-Extend `exercise15_3/mini-agent.ts` with two runtime guardrails:
-
-1. **Token-budget circuit breaker (`--max-prompt-tokens <n>`)**: Accept `--max-prompt-tokens` (with a sensible default such as `25000`), track prompt tokens from `usage.prompt_tokens` (with a character-length fallback if a provider omits `usage`), and abort cleanly with a non-zero exit code if the budget is exceeded.
-2. **Interactive edit approval (`--approve-edits` and `--yes`)**: When `--approve-edits` is passed, print the target path and `target`/`replacement` diff before `edit_file` mutates disk and prompt via `node:readline/promises` (`Apply this edit? [y/N]`). If declined, return `"Edit rejected by user"` to the model without writing to disk. Support `--yes` to bypass interactive prompts for automated runs.
-3. Add unit tests in `exercise15_3/mini-agent.test.ts` covering CLI flag parsing and the token-budget check, and test `--approve-edits` interactively in your terminal.
-
-### Exercise 15.8: Failure-Mode Reproduction Lab
-
-1. Create `script-answers/exercise15_8.md` in your submission repository.
-2. On a temporary throwaway git branch (or temporary copy of `sample-project/` or `bloglist-legacy/`), deliberately trigger **one** failure mode:
+1. Create `reports/exercise-15-7.md` in your submission repository.
+2. On a temporary throwaway git branch of `bloglist-legacy/`, deliberately trigger **one** failure mode:
    - **Context window starvation:** Lower your harness or Ollama context window (`num_ctx`) to `2048` tokens and ask the agent to fix multiple files in `bloglist-legacy/`.
    - **Ambiguous "vibe" prompt:** Give an underspecified multi-feature prompt (e.g., *"Refactor the blog router into enterprise architecture with caching, pagination, and full validation, and make all tests pass"*).
-3. Record in `script-answers/exercise15_8.md`: the model, provider, and settings used; the exact failure mechanics observed (context truncation, `edit_file` mismatches, hallucinated tools, test tampering, or bloated diffs) with terminal output and `git diff` snippets; and how you recovered cleanly using `git restore`.
+3. Record in `reports/exercise-15-7.md`: the model, provider, and settings used; the exact failure mechanics observed (context truncation, `edit_file` mismatches, hallucinated tools, test tampering, or bloated diffs) with terminal output and `git diff` snippets; and how you recovered cleanly using `git restore`.
 
 ---
 

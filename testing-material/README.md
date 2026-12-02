@@ -7,10 +7,22 @@ title: "Testing Material: Local Model Setup & Test Projects"
 
 [← Back to Overview](../ai-generated/index.md)
 
-This directory contains two things:
+This directory contains three things:
 
 1. A **step-by-step guide** to running a **100% local, private coding agent** (**Ollama + Ministral 3 + VS Code Cline**) with zero cloud accounts, zero API keys, and zero data leaving your machine.
-2. **Three self-contained test projects** used in the course exercises—compatible with **any** model or provider you choose in [Chapter 1](../ai-generated/chapter-1.md) (whether local Ollama or free/student cloud tiers from GitHub Copilot, Google, OpenAI, or Anthropic).
+2. **One student brownfield starter project — `bloglist-legacy/` ("Bloglist, Two Years Later")** — used continuously across Chapters 2–4 of [Part 15](../ai-generated/index.md), compatible with **any** model or provider you choose in [Chapter 1](../ai-generated/chapter-1.md) (whether local Ollama or free/student cloud tiers from GitHub Copilot, Google, OpenAI, or Anthropic).
+3. **One prose walkthrough reference app — `notes-reference/`** — the final, runnable state of the lightweight "Notes" app used for teaching examples in the prose (for reading and verification only; students do **not** copy this into their submission repository).
+
+### What Lives Where in Part 15
+
+Students build **two distinct projects** inside their single Part 15 submission repository (`fullstack-open-part15/`):
+
+| Project | Origin | Role Across Part 15 |
+| :--- | :--- | :--- |
+| **`mini-agent/`** | Built from scratch by you (Chapters 1–2) | Your own OpenAI-compatible TypeScript coding agent and automated evaluation runner (Exercises `15.1`–`15.4`, reused for evals & benchmarks in `15.14` and `15.20`). |
+| **`bloglist-legacy/`** | Copied from `testing-material/bloglist-legacy/` | The evolved brownfield Bloglist app from Full Stack Open Parts 4–5 after two years of unguided "AI slop" — audited and repaired in Chapter 2 (`15.5`–`15.7`), hardened with Dev Containers, `AGENTS.md`, ESLint, specs, Reading Lists, CI, and Skills in Chapter 3 (`15.8`–`15.14`), and exposed via MCP + an agent-friendly CLI in Chapter 4 (`15.15`–`15.20`). |
+
+*(Plus `testing-material/notes-reference/`, which is strictly a read-only reference for the in-chapter Notes walkthrough examples — not a student project.)*
 
 ---
 
@@ -98,34 +110,20 @@ If you also want inline tab-autocomplete alongside chat:
 
 ---
 
-## Step 4: Try the Test Projects
+## Step 4: Explore the Starter & Reference Projects
 
-### 1. `sample-project/` — Fix-a-Bug Sanity Check (Exercises 15.3–15.4, 15.8, 15.16)
+### 1. `bloglist-legacy/` — Student Starter: "Bloglist, Two Years Later" (Chapters 2–4, Exercises `15.5`–`15.20`)
 
-**Why it exists:** Before building real features, verify that your coding agent (and your own `mini-agent.ts` harness) can read files, run tests, diagnose a failing assertion, make a surgical fix without touching the test file, and confirm tests pass.
-
-**How to use it:**
-1. Open a copy of `testing-material/sample-project` in VS Code (or run your `mini-agent.ts` inside it).
-2. Run `node --test` in the terminal first to see the failing test output yourself.
-3. Ask your agent to diagnose and fix the failing behavior without modifying `cart.test.js`, approve its tool calls, and inspect `git diff` once all tests pass.
-
-### 2. `bloglist-legacy/` — "Bloglist 2 Years Later" Brownfield Testbed (Exercises 15.5–15.6, 15.9, 15.20)
-
-**Why it exists:** A realistic brownfield **Express 5 + `node:sqlite` + TypeScript** app (based on Full Stack Open Parts 4–5) after an unguided agent vibe-coded several features onto it. Even though `npm test` is green, it has classic AI-slop warts: untested endpoints, duplicated `list_helper` logic, substring tag matching, unsafe `innerHTML` rendering, and a seeded prompt-injection comment.
+**Why it exists:** A realistic brownfield **Express 5 + `node:sqlite` + TypeScript** application returning to Full Stack Open's Bloglist (Parts 4–5) after two years of unguided agent ("vibe coder") additions. Even though `npm test` initially passes (`4/4`), the codebase has accumulated classic AI-slop defects and missing guardrails. You will audit and repair it in Chapter 2, wrap it in a Dev Container, `AGENTS.md`, ESLint, specs, CI, and Skills in Chapter 3, and add MCP and CLI interfaces in Chapter 4.
 
 **How to use it:**
-1. Open a copy of `testing-material/bloglist-legacy` in VS Code.
-2. Run `npm install`, `npm run typecheck`, and `npm test` to confirm the existing 4 tests pass.
-3. Follow Exercises 15.5–15.6 (audit & fix), 15.9 (`AGENTS.md` + ESLint + `GET /api/authors`), and 15.20 (indirect prompt-injection lab).
+1. Copy `testing-material/bloglist-legacy/` into `bloglist-legacy/` inside your Part 15 submission repository (`fullstack-open-part15/`).
+2. Run `npm install`, `npm run typecheck`, and `npm test` to confirm the baseline compiles and its existing 4 tests pass.
+3. Follow the exercises in [Chapter 2](../ai-generated/chapter-2.md) through [Chapter 4](../ai-generated/chapter-4.md).
 
-### 3. `todo-starter/` — Sandboxed Monorepo Starter (Chapters 3–4, Exercises 15.10–15.19, 15.21–15.22)
+### 2. `notes-reference/` — Prose Walkthrough Reference: "Notes" (Read-Only Reference)
 
-**Why it exists:** Setting up npm workspaces, ESLint (`typescript-eslint` + `no-console` for `packages/mcp`), `AGENTS.md`, and Node `v26` TypeScript exports from scratch can trip up both students and smaller local models. This starter gives you a clean, working baseline so you can focus on sandboxing, OpenSpec, deterministic verification, MCP, and CLI design.
-
-**How to use it:**
-1. Copy `testing-material/todo-starter` to `todo-app/` in your Part 15 submission repository.
-2. Move `.devcontainer/devcontainer.json` to your **repository root** (`fullstack-open-part15/.devcontainer/devcontainer.json`) with `"postCreateCommand": "npm --prefix todo-app install"` so `.git/` stays accessible inside the Dev Container (see Exercise 15.10).
-3. Run `npm install` and `npm run verify` (`typecheck` + `lint` + `test`) inside `todo-app/` to verify `@todo-app/core` passes cleanly.
+**Why it exists:** Holds the final, verified state of the lightweight **Notes** walkthrough app (`AGENTS.md`, plain-Markdown spec, Skill, type-checked ESLint, symlink-safe Zod persistence, MCP SDK v2 `stdio` + Streamable HTTP server, and `--json` CLI). Students do **not** copy this folder into their submission repo — it exists so you can inspect and run `npm run verify` on a complete working reference while building your own `bloglist-legacy/` exercises.
 
 ---
 

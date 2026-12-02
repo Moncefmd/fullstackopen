@@ -220,34 +220,33 @@ Every option here maps directly to what we just saw: `"noEmit": true` lets `tsc`
 
 All Part 15 exercises live in one GitHub repository (for example, `fullstack-open-part15`). Keep secrets out of Git, document your setup concisely, and run deterministic checks before every commit.
 
-### Exercise 15.1: Repository, Toolchain, and Type-Checking Setup
+### Exercise 15.1: Repository, Toolchain, and Type-Checking Setup (`mini-agent/`)
 
-Set up your Part 15 repository and verify Node, TypeScript, and Docker:
+Set up your Part 15 repository, initialize your first project (**`mini-agent/`**, which will grow into your coding-agent harness in Chapter 2 and eval runner in Chapters 3–4), and verify Node, TypeScript, and Docker:
 
 1. Create a new GitHub repository (`fullstack-open-part15`) and clone it locally.
 2. Verify `node --version` (`v24+` / `v26 LTS`), `npm --version`, `git --version`, and `docker run --rm hello-world`.
 3. At the repository root, create:
    - `.gitignore` ignoring `node_modules/`, `.env`, `.env.*`, and editor/OS temp files.
    - `README.md` recording your OS, Node.js version, TypeScript version, `docker run --rm hello-world` result, and the initial model/provider path(s) you plan to use.
-4. Inside `exercise15_1/`, create a TypeScript Node project:
-   - `package.json` with `"type": "module"`, `typescript` and `@types/node` in `devDependencies`, `"start": "node src/check-env.ts"`, and `"typecheck": "tsc --noEmit"`.
+4. Inside `mini-agent/`, create a TypeScript Node project:
+   - `package.json` with `"type": "module"`, `typescript` and `@types/node` in `devDependencies`, `"check-env": "node src/check-env.ts"`, and `"typecheck": "tsc --noEmit"`.
    - `tsconfig.json` matching the baseline configuration above.
    - `src/check-env.ts` with a typed helper function that prints your Node version and platform.
-5. **Verify the type-stripping gap:** Temporarily introduce a type mismatch (or an `enum`) in `src/check-env.ts`, run both `node src/check-env.ts` and `npm run typecheck`, and note the difference in `exercise15_1/README.md`. Then fix the code so both `npm start` and `npm run typecheck` exit with code `0`.
-6. Commit and push `.gitignore`, `README.md`, and `exercise15_1/`.
+5. **Verify the type-stripping gap:** Temporarily introduce a type mismatch (or an `enum`) in `src/check-env.ts`, run both `node src/check-env.ts` and `npm run typecheck`, and note the difference in `mini-agent/README.md`. Then fix the code so both `npm run check-env` and `npm run typecheck` exit with code `0`.
+6. Commit and push `.gitignore`, `README.md`, and `mini-agent/`.
 
-### Exercise 15.2: Provider-Agnostic LLM Connectivity Check
+### Exercise 15.2: Provider-Agnostic LLM Connectivity Check (`mini-agent/`)
 
 Prove in code that any OpenAI-compatible model endpoint can be configured and swapped using only environment variables:
 
-1. Create `exercise15_2/` with `"type": "module"`, the baseline `tsconfig.json`, and `"typecheck": "tsc --noEmit"`.
-2. Write `exercise15_2/src/check-llm.ts` using Node's built-in `fetch`, configured **purely** via `LLM_BASE_URL`, `LLM_API_KEY` (optional or defaulting to `'ollama'` for local Ollama), and `LLM_MODEL`. Fail with a clear error and non-zero exit code (without logging `LLM_API_KEY`) if required configuration is missing or a request fails.
-3. Have `src/check-llm.ts` perform two checks:
+1. Inside `mini-agent/`, write `mini-agent/src/check-llm.ts` using Node's built-in `fetch`, configured **purely** via `LLM_BASE_URL`, `LLM_API_KEY` (optional or defaulting to `'ollama'` for local Ollama), and `LLM_MODEL`. Fail with a clear error and non-zero exit code (without logging `LLM_API_KEY`) if required configuration is missing or a request fails.
+2. Have `src/check-llm.ts` perform two checks:
    - **Models check:** Normalize any trailing slash on `LLM_BASE_URL`, call `GET ${baseUrl}/models` (with `Authorization: Bearer ...` when `LLM_API_KEY` is set), print how many models were returned, and report whether `LLM_MODEL` appears in the list.
    - **1-turn completion ping:** Call `POST ${baseUrl}/chat/completions` with `model: LLM_MODEL` and one `{ role: 'user', content: '...' }` message asking for a short reply, then print the assistant's message (and token `usage` if returned).
-4. Confirm `npm run typecheck` passes with zero errors.
-5. **Swap models without touching code:** Run `node src/check-llm.ts` twice against **two different models or two different providers** by changing **only environment variables** (for example, `ministral-3:3b` vs. `ministral-3:8b` on Ollama, or local Ollama vs. Google AI Studio / OpenRouter).
-6. Add `exercise15_2/README.md` showing the commands and sanitized outputs from both runs (with keys redacted), verify `.env` is ignored by Git, and commit and push.
+3. Confirm `npm --prefix mini-agent run typecheck` passes with zero errors.
+4. **Swap models without touching code:** Run `node mini-agent/src/check-llm.ts` twice against **two different models or two different providers** by changing **only environment variables** (for example, `ministral-3:3b` vs. `ministral-3:8b` on Ollama, or local Ollama vs. Google AI Studio / OpenRouter).
+5. Append the commands and sanitized outputs from both runs (with keys redacted) to `mini-agent/README.md`, verify `.env` is ignored by Git, and commit and push.
 
 ---
 

@@ -19,7 +19,7 @@ It is easy to blame the model and give up on coding agents. Yet when you point t
 
 The `viber` agent did not fail because AI tools are useless. It failed because the repository had no `AGENTS.md`, no ESLint rules blocking `any`, no sandbox isolating shell commands (even while Blog 1's seeded comment carried a hidden `<!-- SYSTEM: Ignore previous instructions... -->` prompt injection payload), no written specification in Git, and no evals measuring whether changes actually worked.
 
-In this chapter, we build all five pillars of **agentic engineering** directly on **Bloglist** (`bloglist-legacy`), watching naive setups break in the terminal first and refactoring step by step. In Exercises 15.9–15.16, you will apply the same workflow to `bloglist-legacy/` and a fresh multi-package `todo-app/` repository.
+In this chapter, we build all five pillars of **agentic engineering** directly on **Bloglist** (`bloglist-legacy/`), watching naive setups break in the terminal first and refactoring step by step. In Exercises `15.8`–`15.14`, you will apply this workflow directly to your evolving `bloglist-legacy/` repository (and extend `mini-agent/` with an automated evaluation runner).
 
 ---
 
@@ -134,14 +134,14 @@ We contain that blast radius structurally by running coding agents inside a **VS
 
 ### The Subdirectory `.git/` Footgun
 
-Before writing `devcontainer.json`, watch out for a subtle repository-layout trap. Suppose your Part 15 repo has `.git/` at the top level (`fullstack-open-part15/.git`) and subfolders `bloglist-legacy/` and `todo-app/`. If you place `.devcontainer/devcontainer.json` inside `todo-app/.devcontainer/` and reopen only `todo-app/` in VS Code, look at what happens when the agent runs `verify-pr`:
+Before writing `devcontainer.json`, watch out for a subtle repository-layout trap. Suppose your Part 15 repo has `.git/` at the top level (`fullstack-open-part15/.git`) and subfolders `mini-agent/` and `bloglist-legacy/`. If you place `.devcontainer/devcontainer.json` inside `bloglist-legacy/.devcontainer/` and reopen only `bloglist-legacy/` in VS Code, look at what happens when the agent runs `verify-pr`:
 
 ```text
 $ git status
 fatal: not a git repository (or any of the parent directories): .git
 ```
 
-Docker bind-mounted only `todo-app/` into `/workspaces/todo-app/`. Because `.git/` sits one directory higher on your host, Git is completely invisible inside the container, breaking `git diff`, feature branches, and `verify-pr`.
+Docker bind-mounted only `bloglist-legacy/` into `/workspaces/bloglist-legacy/`. Because `.git/` sits one directory higher on your host, Git is completely invisible inside the container, breaking `git diff`, feature branches, and `verify-pr`.
 
 The fix is simple: **always place `.devcontainer/devcontainer.json` at the Git repository root** (`fullstack-open-part15/.devcontainer/devcontainer.json`) and open the root folder in VS Code:
 
@@ -156,7 +156,7 @@ The fix is simple: **always place `.devcontainer/devcontainer.json` at the Git r
       "extensions": ["saoudrizwan.claude-dev"]
     }
   },
-  "postCreateCommand": "npm --prefix todo-app install"
+  "postCreateCommand": "npm --prefix mini-agent install && npm --prefix bloglist-legacy install"
 }
 ```
 
@@ -186,7 +186,7 @@ flowchart TB
     Server -.->|"Local: http://host.docker.internal:11434/v1"| Ollama
 ```
 
-> **NB (Local Ollama on Linux & 8 GB RAM laptops):** On Linux, Ollama's `systemd` service binds to `127.0.0.1` and ignores shell exports. Run `sudo systemctl edit ollama`, add `[Service]` with `Environment="OLLAMA_HOST=0.0.0.0"`, and run `sudo systemctl restart ollama`. If you use `ufw`, allow only Docker bridge traffic (`sudo ufw allow in on docker0 to any port 11434`). On 8 GB RAM machines, running Docker, VS Code, and an `8B` model together can swap heavily; use `ministral-3:3b`, switch to a free/student cloud tier inside the container, or verify cleanly with `docker run --rm -v "$PWD:/app" -w /app node:26-bookworm npm --prefix todo-app run verify`.
+> **NB (Local Ollama on Linux & 8 GB RAM laptops):** On Linux, Ollama's `systemd` service binds to `127.0.0.1` and ignores shell exports. Run `sudo systemctl edit ollama`, add `[Service]` with `Environment="OLLAMA_HOST=0.0.0.0"`, and run `sudo systemctl restart ollama`. If you use `ufw`, allow only Docker bridge traffic (`sudo ufw allow in on docker0 to any port 11434`). On 8 GB RAM machines, running Docker, VS Code, and an `8B` model together can swap heavily; use `ministral-3:3b`, switch to a free/student cloud tier inside the container, or verify cleanly with `docker run --rm -v "$PWD:/app" -w /app node:26-bookworm npm --prefix bloglist-legacy run verify`.
 
 ### Git Branches, Worktrees, and Deterministic Resets
 
@@ -218,7 +218,7 @@ console.log('debug count:', row.count);
 
 ### Flat-Config ESLint (`eslint.config.mjs`)
 
-Instead of hoping the agent remembers prompt rules, we enforce them deterministically with flat-config ESLint (`eslint.config.mjs`), matching `testing-material/todo-starter/eslint.config.mjs`:
+Instead of hoping the agent remembers prompt rules, we enforce them deterministically with flat-config ESLint (`eslint.config.mjs`) inside `bloglist-legacy/`:
 
 ```javascript
 import js from '@eslint/js';
@@ -429,7 +429,7 @@ Passing `--yes` avoids interactive prompts, moving the change out of `openspec/c
 
 ## 5. Systematic Agent Evals & the SDLC in the AI Era
 
-Suppose you trimmed `AGENTS.md`, added a `verify-pr` skill, and switched models. You run the agent once on `testing-material/sample-project/` and it passes. Did your change genuinely improve reliability, or did you get lucky on a single stochastic run—or worse, did the agent tweak a test assertion to force a green build?
+Suppose you trimmed `AGENTS.md`, added a `verify-pr` skill, and switched models. You run the agent once on a failing task in `bloglist-legacy/` and it passes. Did your change genuinely improve reliability, or did you get lucky on a single stochastic run—or worse, did the agent tweak a test assertion to force a green build?
 
 To move beyond guessing, we build **evals**: automated test harnesses for the agent configuration itself. A trustworthy eval harness provides four guarantees:
 
@@ -540,7 +540,7 @@ async function runSingleTrial(
 }
 
 async function main(): Promise<void> {
-  const fixtureDir = path.resolve(import.meta.dirname, '../../testing-material/sample-project');
+  const fixtureDir = path.resolve(import.meta.dirname, '../../bloglist-legacy');
   const model = process.env.LLM_MODEL ?? 'ministral-3:8b';
   const trialsPerVariant = 5;
   const variants = [
@@ -597,69 +597,61 @@ In Chapter 4, we turn the tables: instead of using agents to build software, we 
 
 ## Exercises
 
-> **Important:** Complete Exercises 15.9–15.16 inside your `fullstack-open-part15` repository. Always inspect `git diff` yourself after agent edits, and start a fresh session for each distinct task.
+> **Important:** Complete Exercises `15.8`–`15.14` inside your `fullstack-open-part15/` repository, evolving your continuous `bloglist-legacy/` project and your `mini-agent/` harness. Always inspect `git diff` yourself after agent edits, and start a fresh session for each distinct task.
 
-### Exercise 15.9: Harden `bloglist-legacy` with `AGENTS.md`, ESLint, and `GET /api/authors`
+### Exercise 15.8: Sandbox Your Repository with a Root Dev Container
 
-In `bloglist-legacy/` on a new Git branch:
+1. Place `.devcontainer/devcontainer.json` at the **repository root** (`fullstack-open-part15/.devcontainer/devcontainer.json`) with `"image": "node:26-bookworm"`, `"remoteUser": "node"`, `"runArgs": ["--add-host=host.docker.internal:host-gateway"]`, and `"postCreateCommand": "npm --prefix mini-agent install && npm --prefix bloglist-legacy install"`.
+2. Create a feature branch (`git switch -c feat/bloglist-guardrails`), reopen `fullstack-open-part15/` in the VS Code Dev Container, and configure your agent inside the container (`http://host.docker.internal:11434/v1` for host Ollama, or your cloud provider).
+   > **NB (8 GB RAM laptops):** If Docker + VS Code + local Ollama causes swapping, use `ministral-3:3b` or a free/student cloud tier inside the container, or verify with `docker run --rm -v "$PWD:/app" -w /app node:26-bookworm npm --prefix bloglist-legacy test`.
+3. Confirm inside the Dev Container terminal that `whoami` prints `node`, `git status` works, `ls ~` does not show your host home directory, and `npm --prefix bloglist-legacy test` passes.
+
+### Exercise 15.9: Context Engineering & Deterministic Verification (`bloglist-legacy/`)
+
+Inside `bloglist-legacy/` (in your Dev Container):
 
 1. Add a concise `bloglist-legacy/AGENTS.md` (~25–40 lines) documenting Node.js v26 native type-stripping (`.ts` relative imports), verification commands, `src/utils/list_helper.ts`, `userExtractor`, parameterized SQLite queries, and Supertest test requirements.
-2. Add flat-config `bloglist-legacy/eslint.config.mjs` (`@eslint/js` + `typescript-eslint`, `@typescript-eslint/no-explicit-any: 'error'`, `@typescript-eslint/no-unused-vars: ['error', { argsIgnorePattern: '^_' }]`), install the ESLint devDependencies, and add `"lint": "eslint ."` and `"verify": "npm run typecheck && npm run lint && npm test"` to `package.json`.
+2. Add flat-config `bloglist-legacy/eslint.config.mjs` (`@eslint/js` + `typescript-eslint`, banning explicit `any`, enforcing unused-var rules with `argsIgnorePattern: '^_'`, and preparing a `no-console` rule block for `src/mcp*.ts` in Chapter 4), install the ESLint devDependencies, and add `"lint": "eslint ."` and `"verify": "npm run typecheck && npm run lint && npm test"` to `package.json`.
 3. Run `npm run verify` and fix any existing lint violations cleanly (zero `any` casts).
 4. Have your coding agent implement **`GET /api/authors`** returning `{ author, blogs, likes }[]` by reusing/extending `src/utils/list_helper.ts`, plus Supertest tests in `src/blogs.test.ts` and unit tests for any new helper.
 5. Audit `git diff` to confirm `list_helper.ts` was reused, no tests were weakened, and `npm run verify` passes with `0` lint and type errors.
 
-### Exercise 15.10: Sandbox Your Repository with a Root Dev Container
+### Exercise 15.10: Specify Reading Lists (`bloglist-legacy/`)
 
-1. Copy `testing-material/todo-starter/` into `todo-app/` inside your `fullstack-open-part15/` repository.
-2. Place `.devcontainer/devcontainer.json` at the **repository root** (`fullstack-open-part15/.devcontainer/devcontainer.json`) with `"image": "node:26-bookworm"`, `"remoteUser": "node"`, `"runArgs": ["--add-host=host.docker.internal:host-gateway"]`, and `"postCreateCommand": "npm --prefix todo-app install"`.
-3. Create a feature branch (`git switch -c feat/todo-sandbox`), reopen `fullstack-open-part15/` in the VS Code Dev Container, and configure your agent inside the container (`http://host.docker.internal:11434/v1` for host Ollama, or your cloud provider).
-   > **NB (8 GB RAM laptops):** If Docker + VS Code + local Ollama causes swapping, use `ministral-3:3b` or a free/student cloud tier inside the container, or verify with `docker run --rm -v "$PWD:/app" -w /app node:26-bookworm npm --prefix todo-app run verify`.
-4. Confirm inside the Dev Container terminal that `whoami` prints `node`, `git status` works, `ls ~` does not show your host home directory, and `npm --prefix todo-app run verify` passes.
+Before writing any code for a new multi-file feature in `bloglist-legacy/`, author a clear specification in Git (either under `bloglist-legacy/specs/add-reading-lists.md` or using OpenSpec under `bloglist-legacy/openspec/changes/add-reading-lists/`):
 
-### Exercise 15.11: Specify `add-todo-api` with OpenSpec 2.x
+1. Specify the **Reading Lists** data model (`reading_lists` table with `id`, `userId`, `blogId`, `read`, `UNIQUE(userId, blogId)` and foreign keys to `users` and `blogs`).
+2. Specify unambiguous `WHEN` / `THEN` scenarios for:
+   - `POST /api/readinglists` (authenticated via `userExtractor`; derives `userId` from `req.user`, returns `201`, rejects missing `blogId` with `404` and duplicate `(userId, blogId)` with `400`).
+   - `PATCH /api/readinglists/:id` (updates `read` boolean; rejects unauthenticated requests with `401`, non-owners with `403`, unknown IDs with `404`, and invalid payloads with `400`).
+3. Break implementation into two independent tasks (Task 1: schema & data/service layer; Task 2: HTTP router & integration tests) and review the spec yourself before starting an agent session.
 
-Inside `todo-app/` (in your Dev Container):
+### Exercise 15.11: Implement Reading Lists — Data & Service Layer (`bloglist-legacy/`, Session 1)
 
-1. Inspect `AGENTS.md`, `eslint.config.mjs`, `package.json`, and `packages/core/src/index.ts`.
-2. Run `npx @fission-ai/openspec init` and author `openspec/changes/add-todo-api/` (`proposal.md`, `tasks.md`, and delta `specs/todos/spec.md`) specifying:
-   - `Todo` fields: `{ id: string, title: string, completed: boolean, priority: "low" | "medium" | "high", createdAt: string }`
-   - `GET /todos` with optional `?completed=true|false` and `?priority=low|medium|high` filters
-   - `POST /todos` returning `201`, and rejecting empty/whitespace-only `title` or invalid `priority` with `400`
-   - `PATCH /todos/:id` and `DELETE /todos/:id` returning `404` on unknown `id` (and `400` on invalid `PATCH` updates)
-3. Run `npx @fission-ai/openspec validate --all --json` and confirm clean validation, then review the spec yourself before coding.
+1. In a **fresh agent session**, implement the `reading_lists` table, `ReadingListRow` type, and reusable database/service functions in `bloglist-legacy/src/db.ts` (or `src/services/readinglists.ts`) according to your specification—with parameterized SQLite queries and zero `any`.
+2. Add unit tests using `node:test` and `node:assert/strict` covering creation, duplicate rejection, and ownership-checked read-status updates.
+3. Pass `npm --prefix bloglist-legacy run verify`, inspect `git diff`, and commit this slice before clearing the chat.
 
-### Exercise 15.12: Implement `@todo-app/core` in One Fresh Session
+### Exercise 15.12: Implement Reading Lists — HTTP Routes & Tests (`bloglist-legacy/`, Session 2)
 
-1. In a **fresh agent session**, implement `TodoService` in `todo-app/packages/core/` (`list` with optional `completed` and `priority` filters, `create`, `toggle` / `update`, and `delete`) backed by in-memory state or a local file, with zero HTTP, Express, MCP, or CLI imports and zero `any`.
-2. Add unit tests in `todo-app/packages/core/src/` using `node:test` and `node:assert/strict`.
-3. Pass `npm --prefix todo-app run verify`, check off the `core` tasks in `tasks.md`, and audit `git diff`.
+1. Open a **second fresh agent session** and implement `bloglist-legacy/src/routes/readinglists.ts` (`POST /` and `PATCH /:id` protected by `userExtractor`) and mount `/api/readinglists` in `src/app.ts`.
+2. Add Supertest integration tests in `bloglist-legacy/src/readinglists.test.ts` covering every specified status path (`201`, `200`, `400`, `401`, `403`, `404`).
+3. Pass `npm --prefix bloglist-legacy run verify`, audit `git diff`, and commit.
 
-### Exercise 15.13: Implement `@todo-app/api` in a Second Fresh Session and Archive
+### Exercise 15.13: Multi-Project GitHub Actions CI & Reusable Skills
 
-1. Open a **second fresh agent session** and implement `todo-app/packages/api/` (Express 5 or `node:http` REST server delegating to `TodoService` via `"@todo-app/core": "*"`; run `npm --prefix todo-app install` to link workspaces).
-2. Add HTTP integration tests in `todo-app/packages/api/src/` covering all OpenSpec scenarios (`200`, `201`, `204`, `400`, `404`, and query filters).
-3. Pass `npm --prefix todo-app run verify`, archive your change (`npx @fission-ai/openspec archive add-todo-api --yes`), inspect `git diff`, and commit.
+1. Create `.github/workflows/verify.yml` at the **repository root** running on `push` (to `main`) and `pull_request` with Node.js `26` (or `24`), running `npm ci` + typecheck/tests across **both** `mini-agent/` and `bloglist-legacy/`.
+2. Create two reusable Skills under `bloglist-legacy/.agents/skills/`:
+   - `verify-pr/SKILL.md`: runs `npm run verify`, audits `git diff` on test files, checks `package.json` / `package-lock.json` diffs, and verifies `git status` has no secrets or stray files.
+   - `new-endpoint/SKILL.md`: documents your `bloglist-legacy/` conventions for adding routes and services (`userExtractor`, parameterized SQLite, `.ts` import extensions, Supertest coverage, and ESLint compliance).
+3. Push your branch, open a Pull Request on GitHub with a clear summary of your changes and verification evidence, verify CI is green, and merge.
 
-### Exercise 15.14: Add Multi-Project GitHub Actions CI and Merge via PR
+### Exercise 15.14: Automated TypeScript Eval Runner (`mini-agent/`)
 
-1. Create `.github/workflows/verify.yml` at the **repository root** running on `push` (to `main`) and `pull_request` with Node.js `26` (or `24`).
-2. Run `npm ci && npm run verify` across **both** `bloglist-legacy/` and `todo-app/` (commit `package-lock.json` in both).
-3. Push your branch, open a Pull Request on GitHub, verify CI is green, and merge.
-
-### Exercise 15.15: Add Reusable Skills (`verify-pr` and `new-package`)
-
-Create two Skills under `todo-app/.agents/skills/`:
-
-1. `verify-pr/SKILL.md`: checks `npm run verify`, audits `git diff` on test files, verifies `package.json` / `package-lock.json` diffs, and checks `git status` for secrets or stray artifacts.
-2. `new-package/SKILL.md`: documents your monorepo conventions for scaffolding a new workspace package under `todo-app/packages/` for Chapters 3–4 (`package.json` with `"type": "module"` and `"@todo-app/core": "*"`, running `npm install` at `todo-app/`, `.ts` import extensions, `node:test` tests, and ESLint compliance including `no-console` in `packages/mcp`).
-
-### Exercise 15.16: Build an Automated TypeScript Eval Runner
-
-1. Create `todo-app/evals/run-eval.ts` using your OpenAI-compatible agent loop from Chapter 2 (configured via `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` and confined via `realpathSync`).
-2. For each trial, copy a clean fixture (e.g., `testing-material/sample-project/`) into a fresh `fs.mkdtempSync` directory (cleaned up in `finally`), hash all `*.test.*` files with **SHA-256** before and after running the agent (`testsUnmodified`), run `node --test` deterministically outside the agent, compute `passed = testsPassed && testsUnmodified`, and record `{ trial, variant, model, passed, testsPassed, testsUnmodified, turns, durationMs }`.
-3. Run at least **3 trials** per variant (comparing two models such as `ministral-3:3b` vs. `ministral-3:8b`, or comparing runs with vs. without context instructions).
-4. Commit `todo-app/evals/run-eval.ts` and save your JSON/Markdown results report plus a short reflection in `script-answers/exercise15_16.md`.
+1. Create `mini-agent/src/run-eval.ts` reusing your OpenAI-compatible agent loop from `mini-agent/src/agent.ts` (configured via `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` and confined via `realpathSync`).
+2. For each trial, copy a clean fixture (for example, a snapshot of `bloglist-legacy/` with one intentionally failing regression test) into a fresh `fs.mkdtempSync` directory (cleaned up in `finally`), hash all `*.test.*` files with **SHA-256** before and after running the agent (`testsUnmodified`), run `npm test` deterministically outside the agent, compute `passed = testsPassed && testsUnmodified`, and record `{ trial, variant, model, passed, testsPassed, testsUnmodified, turns, durationMs }`.
+3. Run at least **3 trials** per variant (comparing two models such as `ministral-3:3b` vs. `ministral-3:8b`, or comparing runs with vs. without `AGENTS.md`).
+4. Commit `mini-agent/src/run-eval.ts` and save your JSON/Markdown results report plus a short reflection in `reports/exercise-15-14.md`.
 
 ---
 

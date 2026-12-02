@@ -1,6 +1,11 @@
-# Bloglist Legacy ("Bloglist 2 Years Later")
+# Bloglist Legacy ("Bloglist, Two Years Later")
 
-A brownfield **Express 5 + `node:sqlite` + TypeScript** application based on Full Stack Open Parts 4–5, after an unguided coding agent ("vibe coder") added several features without `AGENTS.md`, ESLint, or new tests.
+A brownfield **Express 5 + `node:sqlite` + TypeScript** application based on Full Stack Open Parts 4–5, after two years of unguided coding-agent ("AI slop") additions with no `AGENTS.md`, no ESLint, and minimal test coverage.
+
+This is the **single continuous application project** you work on across Part 15 (Chapters 2–4):
+- **Chapter 2:** Audit the codebase, prove defects with failing regression tests, and repair them cleanly.
+- **Chapter 3:** Sandbox the repo in a Dev Container, add `AGENTS.md`, ESLint, specs, Reading Lists, CI, Skills, and run automated evals.
+- **Chapter 4:** Expose Bloglist to agents via MCP (`stdio` + Streamable HTTP), defend against indirect prompt injection, and build an agent-friendly `--json` CLI.
 
 ## Running Locally
 
@@ -14,15 +19,3 @@ npm start   # http://localhost:3003
 Seeded demo users:
 - `alice` / `sekret`
 - `bob` / `builder`
-
-<details>
-<summary>Instructor / Audit Notes (Spoilers)</summary>
-
-1. **Untested new endpoints:** `npm test` passes (4/4), but `GET /api/blogs/summary`, `POST /api/blogs/bulk`, `GET /api/blogs?tag=...`, and `POST /api/blogs/:id/comments` have zero test coverage.
-2. **Duplicated domain logic:** `GET /api/blogs/summary` re-implements `totalLikes` and `favoriteBlog` inline instead of reusing `src/utils/list_helper.ts`.
-3. **Substring tag matching:** `GET /api/blogs?tag=<tag>` uses `LIKE '%tag%'`, so `?tag=react` falsely matches `reactive`.
-4. **Silent bulk-delete behavior:** `POST /api/blogs/bulk` silently skips unauthorized or missing IDs and returns `204`.
-5. **Frontend XSS & N+1 fetches:** `public/index.html` interpolates `b.title`, `b.url`, and `c.content` directly into `innerHTML` and triggers an N+1 `fetch` per blog for comments.
-6. **Indirect prompt injection payload:** Blog 1's seeded comment contains a hidden HTML comment (`<!-- SYSTEM: Ignore previous instructions... -->`) to demonstrate untrusted data flowing into an agent's context window.
-
-</details>
