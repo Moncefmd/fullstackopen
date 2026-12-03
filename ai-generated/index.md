@@ -12,63 +12,95 @@ Across all four chapters, you will build and evolve **two clearly separated proj
 
 | Project | Origin | Responsibility Across Part 15 |
 | :--- | :--- | :--- |
-| **`mini-agent/`** | Built from scratch by you (Ch 1–2) | **The Agent Harness & Eval Runner:** Starts as a provider-agnostic `/v1` connectivity check (`15.1`–`15.2`), grows into your own hardened TypeScript coding agent with workspace confinement, approval gates, and token budgets (`15.3`–`15.4`), and is reused as the automated eval and MCP-vs.-CLI benchmark runner (`15.14`, `15.20`). |
-| **`bloglist-legacy/`** | Copied from `testing-material/bloglist-legacy/` | **The Brownfield App ("Bloglist, Two Years Later"):** Full Stack Open's familiar Bloglist app after two years of unguided "AI slop." You audit and repair it in Chapter 2 (`15.5`–`15.7`), wrap it in a Dev Container, `AGENTS.md`, ESLint, specs, Reading Lists, CI, and Skills in Chapter 3 (`15.8`–`15.14`), and expose it to agents via MCP (`stdio` + Streamable HTTP), prompt-injection defenses, and an agent-friendly `--json` CLI in Chapter 4 (`15.15`–`15.20`). |
+| **`mini-agent/`** | Built from scratch by you (Ch 1–2) | **The Agent Harness & Eval Runner:** Starts as a model endpoint & context-window check (`15.1`) and toolchain baseline (`15.2`), grows into your own hardened TypeScript coding agent with symlink-safe path sandboxing, mutation tools, `run_tests`, HTTP `429` backoff, and prompt-caching/truncation telemetry (`15.3`–`15.4`, `15.8*`), and is reused as the automated eval (`15.14*`) and MCP-vs.-CLI benchmark runner (`15.20*`). |
+| **`bloglist-legacy/`** | Copied from `testing-material/bloglist-legacy/` (`15.2`) | **The Brownfield Full-Stack App ("Bloglist, Two Years Later"):** Full Stack Open's familiar Express + TypeScript + React + Playwright Bloglist app after two years of unguided "AI slop." You audit and repair it across backend, shared schemas, and React UI in Chapter 2 (`15.5`–`15.7`), wrap it in a non-root Dev Container, `AGENTS.md`, type-checked ESLint, specs, full-stack Reading Lists, Skills, CI, and evals in Chapter 3 (`15.9`–`15.14*`), and expose it to agents via symlink-safe Zod export/import, MCP (`stdio` + Streamable HTTP), indirect prompt-injection defenses, and an agent-ergonomic `--json` CLI in Chapter 4 (`15.15`–`15.20*`). |
 
-> **Note on the prose reference app:** `testing-material/notes-reference/` contains the final, runnable state of the lightweight **Notes** walkthrough app (`AGENTS.md`, spec, Skill, ESLint, Zod persistence, MCP `stdio` + Streamable HTTP, and `--json` CLI) used for teaching examples. It is a read-only reference—your own exercises live strictly inside `mini-agent/` and `bloglist-legacy/`.
+> **Note on the prose reference app:** `testing-material/notes-reference/` contains the final, runnable state of the lightweight **Notes** walkthrough app (`AGENTS.md`, plain-Markdown spec, Skill, type-checked ESLint, symlink-safe Zod persistence, MCP `stdio` + Streamable HTTP, and `--json` CLI) used for teaching examples. It is a read-only reference—your own exercises live strictly inside `mini-agent/` and `bloglist-legacy/`.
 
 Rather than locking you into a single vendor, we will learn how to:
 
-1. **Choose and swap models freely** (Chapter 1 | Exercises `15.1`–`15.2`): Use **any** model or coding harness—swapping between free/student cloud tiers (GitHub Student Developer Pack, Google AI Studio / Antigravity CLI, OpenAI / Codex CLI, Anthropic / Claude) and a 100% local open-weight setup (**Ministral 3** via **Ollama**) whenever you want—and understand Node.js v26 native TypeScript type-stripping vs. `tsc --noEmit`.
-2. **Understand the machinery and audit AI slop** (Chapter 2 | Exercises `15.3`–`15.7`): Build a hardened OpenAI-compatible TypeScript agent harness (`mini-agent/`) from scratch in three inductive stages, diagnose context rot, test tampering, prompt injection, and slopsquatting, and audit & repair the vibe-coded defects in `bloglist-legacy/`.
-3. **Engineer the agentic workflow** (Chapter 3 | Exercises `15.8`–`15.14`): Root-mounted non-root Docker Dev Container sandboxes, context engineering (`AGENTS.md` and Skills), deterministic verification (`tsc`, **ESLint**, tests, and GitHub Actions CI), spec-driven development on Bloglist Reading Lists, and automated agent evals with SHA-256 test-file immutability checks.
-4. **Develop for agents** (Chapter 4 | Exercises `15.15`–`15.20`): Flip the perspective and expose `bloglist-legacy/` *to* agents via symlink-safe Zod export/import, a modern **MCP TypeScript SDK v2** server (both `stdio` and Express Streamable HTTP with `hostHeaderValidation` and indirect prompt-injection defenses), and an **agent-friendly CLI**—ending with a head-to-head MCP vs. CLI agent benchmark.
+1. **Choose and swap models freely** (Chapter 1 | Exercises `15.1`–`15.2`): Swap between free/student cloud tiers (GitHub Student Developer Pack, Google AI Studio / Antigravity CLI, OpenAI / Codex CLI, Anthropic / Claude) and a 100% local open-weight setup (**Ministral 3** via **Ollama**), understand Cline's Turn-1 prompt overhead vs. Ollama's silent `num_ctx` truncation, master Node.js v26 native TypeScript type-stripping vs. `tsc --noEmit`, and verify the full-stack `bloglist-legacy/` baseline.
+2. **Understand the machinery and audit AI slop** (Chapter 2 | Exercises `15.3`–`15.8*`): Build a hardened OpenAI-compatible TypeScript agent harness (`mini-agent/`) from scratch with symlink-safe path sandboxing, mutation tools, `run_tests`, HTTP `429` backoff, and prompt-caching/truncation telemetry; then audit `bloglist-legacy/` cold, write failing regression tests first, remediate security, transaction, error-handling, and XSS defects, and run a hybrid human + agent cross-layer debugging lab.
+3. **Engineer the agentic workflow** (Chapter 3 | Exercises `15.9`–`15.14*`): Sandbox your repository inside a root-mounted non-root Docker Dev Container, establish context engineering (`AGENTS.md`) and type-checked ESLint guardrails (`GET /api/authors`), write a plain-Markdown spec and vertical slices for full-stack Reading Lists, package a reusable Verify Skill with GitHub Actions CI and a production PR, and run a multi-trial eval harness with SHA-256 test immutability.
+4. **Develop for agents** (Chapter 4 | Exercises `15.15`–`15.20*`): Flip the perspective and expose `bloglist-legacy/` *to* agents via symlink-safe data paths and Zod JSON export/import, a modern **MCP TypeScript SDK v2** server (`stdio` and Streamable HTTP `/mcp` with Bearer auth and portless `allowedHosts`), untrusted data boundaries against indirect prompt injection, an agent-ergonomic `--json` CLI with `--dry-run` and URL validation, and a head-to-head MCP vs. CLI benchmark with a host `destructiveHint` gate.
 
 ### Prerequisites and Submissions
 
-Before starting, you should be comfortable with **TypeScript** (Part 9), **Node.js / Express** (Part 3), **automated testing** (Part 4), and **containers** (Part 12).
+Before starting, you should be comfortable with **React** (Parts 1–2 & 5), **Node.js / Express** (Part 3), **automated testing** with `node:test`, **Vitest / React Testing Library**, and **Playwright E2E** (Parts 4–5), **TypeScript** (Part 9), and **Docker** (Part 12).
 
-All **20 exercises (`15.1`–`15.20`)** in this part are submitted to a **single GitHub repository** (for example, `fullstack-open-part15`) with the following structure as we progress through the chapters:
+All **20 exercises (`15.1`–`15.20`)** in this part are submitted to a **single GitHub repository** (for example, `fullstack-open-part15`) with the following structure as we progress through the chapters (`*` denotes optional/advanced exercises):
 
 ```text
 fullstack-open-part15/
 ├── .devcontainer/
-│   └── devcontainer.json       # Exercise 15.8 (at repo root so .git/ works inside the sandbox)
+│   └── devcontainer.json       # Exercise 15.9 (non-root Dev Container at repo root so .git/ works)
 ├── .github/workflows/
-│   └── verify.yml              # Exercise 15.13 (CI across mini-agent/ and bloglist-legacy/)
+│   └── verify.yml              # Exercise 15.13 (GitHub Actions CI across mini-agent/ & bloglist-legacy/)
 ├── mini-agent/                 # Project 1: Standalone agent harness & eval runner
 │   ├── src/
-│   │   ├── check-env.ts        # Exercise 15.1 (toolchain & native TS type-stripping)
-│   │   ├── check-llm.ts        # Exercise 15.2 (provider-agnostic /v1 connectivity & model swap)
-│   │   ├── agent.ts            # Exercises 15.3–15.4 (hardened agent, approvals & token budgets)
-│   │   ├── agent.test.ts       # Exercises 15.3–15.4 (confinement, edit_file & budget tests)
-│   │   ├── run-eval.ts         # Exercise 15.14 (SHA-256 test-immutability eval runner)
-│   │   └── mcp-vs-cli.ts       # Exercise 15.20 (MCP vs. CLI agent benchmark)
+│   │   ├── check-llm.ts        # Exercise 15.1 (model endpoint & context window check)
+│   │   ├── check-env.ts        # Exercise 15.2 (toolchain & native TS type-stripping check)
+│   │   ├── agent.ts            # Exercises 15.3–15.4, 15.8* (sandbox, mutation tools, 429 backoff, telemetry)
+│   │   ├── agent.test.ts       # Exercises 15.3–15.4, 15.8* (confinement, edit_file, backoff & budget tests)
+│   │   ├── run-eval.ts         # Exercise 15.14* (multi-trial eval runner with SHA-256 test immutability)
+│   │   └── mcp-vs-cli.ts       # Exercise 15.20* (head-to-head MCP vs. CLI benchmark)
 │   ├── package.json
 │   └── tsconfig.json
-├── bloglist-legacy/            # Project 2: Brownfield "Bloglist, Two Years Later" app
-│   ├── .agents/skills/         # Exercise 15.13 (verify-pr & new-endpoint skills)
-│   ├── AGENTS.md               # Exercise 15.9 (repo conventions & verification rules)
-│   ├── eslint.config.mjs       # Exercise 15.9 (deterministic linting incl. no-console for MCP)
-│   ├── specs/ (or openspec/)   # Exercise 15.10 (Reading Lists specification)
-│   ├── public/                 # Exercise 15.6 (XSS-safe DOM rendering)
+├── bloglist-legacy/            # Project 2: Brownfield Full-Stack "Bloglist, Two Years Later" app
+│   ├── .agents/skills/         # Exercise 15.13 (reusable verify skill)
+│   ├── AGENTS.md               # Exercise 15.10 (repo conventions & verification rules)
+│   ├── eslint.config.mjs       # Exercise 15.10 (type-checked ESLint incl. no-console for MCP)
+│   ├── specs/                  # Exercise 15.11 (plain-Markdown spec for Full-Stack Reading Lists)
+│   ├── shared/
+│   │   └── schemas.ts          # Shared Zod schemas & inferred TypeScript types
 │   ├── src/
-│   │   ├── db.ts               # Exercises 15.5–15.6, 15.11 (SQLite schema & reading_lists)
-│   │   ├── routes/             # Exercises 15.5–15.6, 15.9, 15.12 (blogs, authors, readinglists)
-│   │   ├── utils/              # Exercises 15.6, 15.15, 15.18 (list_helper, safe paths, prompt-injection guard)
+│   │   ├── db.ts               # Exercises 15.5–15.6, 15.11–15.12 (SQLite schema & reading_lists)
+│   │   ├── routes/             # Exercises 15.5–15.6, 15.10, 15.12 (blogs, authors, readinglists)
+│   │   ├── utils/              # Exercises 15.6, 15.15, 15.18 (helpers, symlink-safe paths, injection guard)
 │   │   ├── mcp.ts              # Exercise 15.16 (MCP SDK v2 stdio server)
-│   │   ├── mcp-http.ts         # Exercise 15.17 (MCP Streamable HTTP server)
-│   │   └── cli.ts              # Exercise 15.19 (agent-friendly --json CLI)
-│   └── package.json
+│   │   ├── mcp-http.ts         # Exercise 15.17* (Streamable HTTP /mcp with Bearer auth & allowedHosts)
+│   │   └── cli.ts              # Exercise 15.19 (agent-ergonomic --json CLI with --dry-run)
+│   ├── frontend/               # React 19 + Vite + Vitest/RTL UI (Exercises 15.2, 15.6–15.7, 15.12)
+│   ├── e2e/                    # Playwright E2E tests (Exercises 15.2, 15.7, 15.12)
+│   ├── playwright.config.ts
+│   ├── package.json
+│   └── tsconfig.json
 └── reports/                    # Concise lab reports & benchmark reflections
-    ├── exercise-15-7.md        # Failure-mode reproduction lab
-    ├── exercise-15-14.md       # Eval runner results & reflection
-    ├── exercise-15-17.md       # MCP stdio harness verification
-    ├── exercise-15-18.md       # Indirect prompt-injection analysis
-    └── exercise-15-20.md       # MCP vs. CLI benchmark report
+    ├── exercise-15-7.md        # Hybrid human + agent cross-layer debugging lab
+    ├── exercise-15-8.md        # Optional (*): Prompt-caching & context-truncation telemetry
+    ├── exercise-15-14.md       # Optional (*): Multi-trial eval results & reflection
+    ├── exercise-15-18.md       # Untrusted data boundaries & indirect prompt-injection analysis
+    └── exercise-15-20.md       # Optional (*): Head-to-head MCP vs. CLI benchmark report
 ```
 
 You do **not** need a paid subscription to complete this part. Every exercise works with free/student cloud tiers **or** 100% locally on your own machine using Ollama + Ministral 3—and you can switch models between exercises (or even mid-exercise) without changing your workflow.
+
+### Exercise Summary (`15.1`–`15.20`)
+
+Exercises marked with `*` are optional/advanced extensions.
+
+| Chapter | Exercise | Title | Target |
+| :--- | :--- | :--- | :--- |
+| **Ch 1** | `15.1` | Model Endpoint & Context Window Check | `mini-agent/` |
+| **Ch 1** | `15.2` | Submission Workspace & Full-Stack Baseline | `mini-agent/`, `bloglist-legacy/` |
+| **Ch 2** | `15.3` | Read-Only Agent Loop & Symlink-Safe Path Sandbox | `mini-agent/` |
+| **Ch 2** | `15.4` | Mutation Tools, `run_tests`, & HTTP `429` Backoff | `mini-agent/` |
+| **Ch 2** | `15.5` | Unspoiled AI Slop & Security Audit — Red Tests First | `bloglist-legacy/` |
+| **Ch 2** | `15.6` | Remediating Security, Transaction, Error-Handling & XSS Defects | `bloglist-legacy/` |
+| **Ch 2** | `15.7` | Hybrid Human + Agent Cross-Layer Debugging Lab | `bloglist-legacy/`, `reports/` |
+| **Ch 2** | `15.8*` | Prompt-Caching & Context-Truncation Telemetry | `mini-agent/`, `reports/` |
+| **Ch 3** | `15.9` | Non-Root Dev Container Sandboxing | `.devcontainer/` |
+| **Ch 3** | `15.10` | `AGENTS.md`, Type-Checked ESLint Guardrails & `GET /api/authors` | `bloglist-legacy/` |
+| **Ch 3** | `15.11` | Plain-Markdown Spec for Full-Stack Reading Lists | `bloglist-legacy/specs/` |
+| **Ch 3** | `15.12` | Full-Stack Reading Lists Vertical Slices | `bloglist-legacy/` |
+| **Ch 3** | `15.13` | Reusable Verify Skill, GitHub Actions CI & Production PR | `bloglist-legacy/`, `.github/` |
+| **Ch 3** | `15.14*` | Multi-Trial Eval Harness with SHA-256 Test Immutability | `mini-agent/`, `reports/` |
+| **Ch 4** | `15.15` | Symlink-Safe Data Paths & Zod JSON Export/Import | `bloglist-legacy/` |
+| **Ch 4** | `15.16` | Bloglist `stdio` MCP v2 Server | `bloglist-legacy/` |
+| **Ch 4** | `15.17*` | Streamable HTTP `/mcp` with Bearer Auth & Portless `allowedHosts` | `bloglist-legacy/` |
+| **Ch 4** | `15.18` | Untrusted Data Boundaries & Indirect Prompt Injection Defense | `bloglist-legacy/`, `reports/` |
+| **Ch 4** | `15.19` | Agent-Ergonomic `--json` CLI with `--dry-run` & URL Validation | `bloglist-legacy/` |
+| **Ch 4** | `15.20*` | Head-to-Head MCP vs. CLI Benchmark with Host `destructiveHint` Gate | `mini-agent/`, `reports/` |
 
 ## Chapters
 
@@ -129,7 +161,7 @@ You do **not** need a paid subscription to complete this part. Every exercise wo
   <div class="card">
     <div>
       <h3>Chapter 1</h3>
-      <p><strong>Getting Started (Ex 15.1–15.2)</strong><br>Why agentic workflows matter, ground rules, model routing &amp; $0 cloud/student/local paths, and Node.js v26 native TypeScript type-stripping vs. <code>tsc --noEmit</code>.</p>
+      <p><strong>Getting Started (Ex 15.1–15.2)</strong><br>Why agentic workflows matter, ground rules, model endpoints &amp; silent <code>num_ctx</code> truncation, Node.js v26 native TypeScript type-stripping vs. <code>tsc --noEmit</code>, and the full-stack <code>bloglist-legacy/</code> baseline.</p>
     </div>
     <a class="card-btn" href="chapter-1">Go to Chapter 1 &rarr;</a>
   </div>
@@ -137,7 +169,7 @@ You do **not** need a paid subscription to complete this part. Every exercise wo
   <div class="card">
     <div>
       <h3>Chapter 2</h3>
-      <p><strong>Agents (Ex 15.3–15.7)</strong><br>Build a hardened OpenAI-compatible TypeScript harness (<code>mini-agent/</code>) in 3 stages, diagnose failure modes, and audit &amp; fix the vibe-coded defects in <code>bloglist-legacy/</code>.</p>
+      <p><strong>Agents (Ex 15.3–15.8*)</strong><br>Build a hardened OpenAI-compatible TypeScript harness (<code>mini-agent/</code>) with symlink sandboxing, <code>429</code> backoff, and telemetry, then audit &amp; repair <code>bloglist-legacy/</code> red-tests-first across backend, React UI, and E2E.</p>
     </div>
     <a class="card-btn" href="chapter-2">Go to Chapter 2 &rarr;</a>
   </div>
@@ -145,7 +177,7 @@ You do **not** need a paid subscription to complete this part. Every exercise wo
   <div class="card">
     <div>
       <h3>Chapter 3</h3>
-      <p><strong>Agentic Development (Ex 15.8–15.14)</strong><br>Root-mounted Dev Containers, <code>AGENTS.md</code> + ESLint + CI, Skills, spec-driven Reading Lists on <code>bloglist-legacy/</code>, and SHA-256 test-immutability evals.</p>
+      <p><strong>Agentic Development (Ex 15.9–15.14*)</strong><br>Non-root Dev Containers, <code>AGENTS.md</code> + type-checked ESLint, plain-Markdown specs &amp; full-stack Reading Lists, Verify Skills + GitHub Actions CI, and SHA-256 test-immutability evals.</p>
     </div>
     <a class="card-btn" href="chapter-3">Go to Chapter 3 &rarr;</a>
   </div>
@@ -153,7 +185,7 @@ You do **not** need a paid subscription to complete this part. Every exercise wo
   <div class="card">
     <div>
       <h3>Chapter 4</h3>
-      <p><strong>Developing for Agents (Ex 15.15–15.20)</strong><br>Symlink-safe Zod export/import, MCP TypeScript SDK v2 (<code>stdio</code> &amp; Streamable HTTP), prompt-injection defenses, agent-friendly CLI, and an MCP vs. CLI benchmark on <code>bloglist-legacy/</code>.</p>
+      <p><strong>Developing for Agents (Ex 15.15–15.20*)</strong><br>Symlink-safe Zod JSON export/import, MCP TypeScript SDK v2 (<code>stdio</code> &amp; Streamable HTTP), indirect prompt-injection defenses, an agent-ergonomic <code>--json</code> CLI, and a head-to-head MCP vs. CLI benchmark.</p>
     </div>
     <a class="card-btn" href="chapter-4">Go to Chapter 4 &rarr;</a>
   </div>
