@@ -32,22 +32,24 @@ All **20 exercises (`15.1`–`15.20`)** in this part are submitted to a **single
 
 ```text
 fullstack-open-part15/
-├── .devcontainer/
-│   └── devcontainer.json       # Exercise 15.9 (non-root Dev Container at repo root so .git/ works)
 ├── .github/workflows/
-│   └── verify.yml              # Exercise 15.13 (GitHub Actions CI across mini-agent/ & bloglist-legacy/)
+│   └── ci.yml                  # Exercise 15.13 (GitHub Actions CI across mini-agent/ & bloglist-legacy/)
 ├── mini-agent/                 # Project 1: Standalone agent harness & eval runner
 │   ├── src/
 │   │   ├── check-llm.ts        # Exercise 15.1 (model endpoint & context window check)
 │   │   ├── check-env.ts        # Exercise 15.2 (toolchain & native TS type-stripping check)
-│   │   ├── agent.ts            # Exercises 15.3–15.4, 15.8* (sandbox, mutation tools, 429 backoff, telemetry)
+│   │   ├── tools.ts            # Exercises 15.3–15.4 (symlink-safe sandbox, read/edit/create, run_tests)
+│   │   ├── llm.ts              # Exercises 15.4, 15.8* (HTTP 429 backoff & token/cache telemetry)
+│   │   ├── agent.ts            # Exercises 15.3–15.4, 15.8* (parameterized runAgentTask loop)
 │   │   ├── agent.test.ts       # Exercises 15.3–15.4, 15.8* (confinement, edit_file, backoff & budget tests)
 │   │   ├── run-eval.ts         # Exercise 15.14* (multi-trial eval runner with SHA-256 test immutability)
 │   │   └── mcp-vs-cli.ts       # Exercise 15.20* (head-to-head MCP vs. CLI benchmark)
 │   ├── package.json
 │   └── tsconfig.json
 ├── bloglist-legacy/            # Project 2: Brownfield Full-Stack "Bloglist, Two Years Later" app
-│   ├── .agents/skills/         # Exercise 15.13 (reusable verify skill)
+│   ├── .devcontainer/
+│   │   └── devcontainer.json   # Exercise 15.9 (non-root Dev Container with repo-root mount if .git/ is above)
+│   ├── .agents/skills/         # Exercise 15.13 (reusable verify-pr skill)
 │   ├── AGENTS.md               # Exercise 15.10 (repo conventions & verification rules)
 │   ├── eslint.config.mjs       # Exercise 15.10 (type-checked ESLint incl. no-console for MCP)
 │   ├── specs/                  # Exercise 15.11 (plain-Markdown spec for Full-Stack Reading Lists)
@@ -66,11 +68,11 @@ fullstack-open-part15/
 │   ├── package.json
 │   └── tsconfig.json
 └── reports/                    # Concise lab reports & benchmark reflections
-    ├── exercise-15-7.md        # Hybrid human + agent cross-layer debugging lab
-    ├── exercise-15-8.md        # Optional (*): Prompt-caching & context-truncation telemetry
-    ├── exercise-15-14.md       # Optional (*): Multi-trial eval results & reflection
-    ├── exercise-15-18.md       # Untrusted data boundaries & indirect prompt-injection analysis
-    └── exercise-15-20.md       # Optional (*): Head-to-head MCP vs. CLI benchmark report
+    ├── 15-1-endpoint-check.md  # Exercise 15.1 (model endpoint & context window verification)
+    ├── 15-5-slop-audit.md      # Exercise 15.5 (unspoiled brownfield audit findings)
+    ├── 15-7-hybrid-debugging.md# Exercise 15.7 (hybrid human + agent cross-layer debugging lab)
+    ├── 15-14-eval-results.json # Optional (*): Multi-trial eval results & SHA-256 verification
+    └── 15-20-mcp-vs-cli.md     # Optional (*): Head-to-head MCP vs. CLI benchmark report
 ```
 
 You do **not** need a paid subscription to complete this part. Every exercise works with free/student cloud tiers **or** 100% locally on your own machine using Ollama + Ministral 3—and you can switch models between exercises (or even mid-exercise) without changing your workflow.
@@ -88,8 +90,8 @@ Exercises marked with `*` are optional/advanced extensions.
 | **Ch 2** | `15.5` | Unspoiled AI Slop & Security Audit — Red Tests First | `bloglist-legacy/` |
 | **Ch 2** | `15.6` | Remediating Security, Transaction, Error-Handling & XSS Defects | `bloglist-legacy/` |
 | **Ch 2** | `15.7` | Hybrid Human + Agent Cross-Layer Debugging Lab | `bloglist-legacy/`, `reports/` |
-| **Ch 2** | `15.8*` | Prompt-Caching & Context-Truncation Telemetry | `mini-agent/`, `reports/` |
-| **Ch 3** | `15.9` | Non-Root Dev Container Sandboxing | `.devcontainer/` |
+| **Ch 2** | `15.8*` | Prompt-Caching & Context-Truncation Telemetry | `mini-agent/` |
+| **Ch 3** | `15.9` | Non-Root Dev Container Sandboxing | `bloglist-legacy/.devcontainer/` |
 | **Ch 3** | `15.10` | `AGENTS.md`, Type-Checked ESLint Guardrails & `GET /api/authors` | `bloglist-legacy/` |
 | **Ch 3** | `15.11` | Plain-Markdown Spec for Full-Stack Reading Lists | `bloglist-legacy/specs/` |
 | **Ch 3** | `15.12` | Full-Stack Reading Lists Vertical Slices | `bloglist-legacy/` |
@@ -98,7 +100,7 @@ Exercises marked with `*` are optional/advanced extensions.
 | **Ch 4** | `15.15` | Symlink-Safe Data Paths & Zod JSON Export/Import | `bloglist-legacy/` |
 | **Ch 4** | `15.16` | Bloglist `stdio` MCP v2 Server | `bloglist-legacy/` |
 | **Ch 4** | `15.17*` | Streamable HTTP `/mcp` with Bearer Auth & Portless `allowedHosts` | `bloglist-legacy/` |
-| **Ch 4** | `15.18` | Untrusted Data Boundaries & Indirect Prompt Injection Defense | `bloglist-legacy/`, `reports/` |
+| **Ch 4** | `15.18` | Untrusted Data Boundaries & Indirect Prompt Injection Defense | `bloglist-legacy/` |
 | **Ch 4** | `15.19` | Agent-Ergonomic `--json` CLI with `--dry-run` & URL Validation | `bloglist-legacy/` |
 | **Ch 4** | `15.20*` | Head-to-Head MCP vs. CLI Benchmark with Host `destructiveHint` Gate | `mini-agent/`, `reports/` |
 

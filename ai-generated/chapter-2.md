@@ -486,7 +486,7 @@ Notice the optional `fetchImpl` parameter (`= fetch`): injecting a mock `fetch` 
 
 ### Parameterized `runAgentTask(options)` (`src/agent.ts`)
 
-Finally, wrap the loop in an exported, parameterized `runAgentTask` function in `mini-agent/src/agent.ts` and guard the CLI entry point with `if (import.meta.main)`. Why? In Chapter 3, `evals/run-eval.ts` will import `runAgentTask` directly from `./agent.ts` and run multiple isolated `mkdtempSync` trials concurrently or sequentially without spawning subprocesses:
+Finally, wrap the loop in an exported, parameterized `runAgentTask` function in `mini-agent/src/agent.ts` and guard the CLI entry point with `if (import.meta.main)`. Why? In Chapter 3, `mini-agent/src/run-eval.ts` will import `runAgentTask` directly from `./agent.ts` and run multiple isolated `mkdtempSync` trials concurrently or sequentially without spawning subprocesses:
 
 ```typescript
 // mini-agent/src/agent.ts

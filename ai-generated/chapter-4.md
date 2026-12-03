@@ -15,7 +15,7 @@ In Chapters 2 and 3, we put coding agents to work as **developers**. We wired up
 
 Now let's flip the perspective around. **What happens when an AI agent is the *user* of your application?**
 
-Suppose you want an AI assistant to manage a lightweight developer notebook—adding action items, filtering urgent notes by tag, reading summaries, and cleaning up stale entries—or to inspect and curate your reading list in `bloglist-legacy/`. If your application only exposes an interactive browser UI (`public/index.html`) or an ad-hoc terminal script, the agent is forced to drive brittle browser clicks or guess HTTP payloads from source code.
+Suppose you want an AI assistant to manage a lightweight developer notebook—adding action items, filtering urgent notes by tag, reading summaries, and cleaning up stale entries—or to inspect and curate your reading list in `bloglist-legacy/`. If your application only exposes an interactive browser UI (`frontend/src/App.tsx`) or an ad-hoc terminal script, the agent is forced to drive brittle browser clicks or guess HTTP payloads from source code.
 
 Even when developers write a quick CLI wrapper for automation, the first draft almost always breaks when an agent executes it. Let's look at two real failure modes first.
 
@@ -189,7 +189,7 @@ function normalizeTags(tags: string[] | undefined): string[] {
 `testing-material/notes-reference/src/notes.test.ts` tests traversal, `.` and `''`, file symlinks, symlinked ancestor directories, and dangling symlinks directly:
 
 ```typescript
-// testing-material/notes-reference/src/notes.test.ts (lines 19–69)
+// testing-material/notes-reference/src/notes.test.ts (lines 19–42)
 void test('resolveSafeDataPath blocks relative traversal, base dir itself, and outside/nested/broken symlinks', () => {
   const baseDir = mkdtempSync(path.join(os.tmpdir(), 'notes-base-'));
   const outsideDir = mkdtempSync(path.join(os.tmpdir(), 'notes-out-'));
@@ -501,7 +501,7 @@ Notice `void test(...)`: `node:test`'s `test()` returns a `Promise`, so prefixin
 
 Build an MCP TypeScript SDK v2 `stdio` server for `bloglist-legacy/`:
 
-1. Install `@modelcontextprotocol/server` and `@modelcontextprotocol/client` in `bloglist-legacy/`.
+1. Install `@modelcontextprotocol/server`, `@modelcontextprotocol/client`, and `zod@^4.0.0` in `bloglist-legacy/` (MCP SDK v2 requires Zod v4 schemas for `registerTool`).
 2. Create `bloglist-legacy/src/mcp.ts` exporting `createBloglistMcpServer(db)` using `McpServer` (`@modelcontextprotocol/server`) and registering:
    - `list_blogs`: optional exact `tag` filter and bounded `limit`, with `annotations: { readOnlyHint: true }`.
    - `create_blog`: non-empty `title`, `author`, validated `http:`/`https:` `url`, optional `tags`, and optional `username` defaulting to `'alice'`—looking up `users.id` so inserts satisfy the `blogs.userId NOT NULL` foreign key in `src/db.ts` (and returning `isError: true` if an explicit `username` does not exist).
