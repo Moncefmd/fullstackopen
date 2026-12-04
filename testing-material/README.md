@@ -128,7 +128,7 @@ If you also want inline tab-autocomplete alongside chat:
 - `frontend/` — React 19 + Vite UI with Vitest + React Testing Library tests
 - `e2e/` — Playwright end-to-end browser tests (`bloglist.spec.ts`)
 
-Even though initial checks pass out of the box, the codebase has accumulated classic AI-slop defects and missing guardrails. You will audit and repair it in Chapter 2, wrap it in a Dev Container, `AGENTS.md`, ESLint, specs, Reading Lists, CI, and Skills in Chapter 3, and add Zod export/import, MCP, and a `--json` CLI in Chapter 4.
+Even though initial checks pass out of the box, the codebase has accumulated classic AI-slop defects and missing guardrails. You will audit and repair it in Chapter 2, wrap it in a Dev Container, `AGENTS.md`, ESLint, CI, Skills, specs, and Reading Lists in Chapter 3, and extract a `BlogService` domain core with MCP, a capability policy gate, and a `--json` CLI in Chapter 4.
 
 **How to set up and run the baseline:**
 

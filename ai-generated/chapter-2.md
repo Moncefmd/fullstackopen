@@ -255,7 +255,7 @@ Inspect those five lines against what is actually in the files. If the plan cite
 
 To see what healthy vs. broken agent execution actually looks like in a terminal, compare two real sessions.
 
-**Trace 1: Healthy 4-turn self-correction.** Notice how the agent locates the target with `search_files`, reads only the needed slice, edits, hits a real test failure, re-reads to understand why, fixes the edge case, and turns tests green:
+**Trace 1: Healthy 5-turn self-correction.** Notice how the agent locates the target with `search_files`, reads only the needed slice, edits, hits a real test failure, re-reads to understand why, fixes the edge case, and turns tests green:
 
 ```text
 $ node src/agent.ts "Fix tag normalization so tag queries ignore leading/trailing whitespace"

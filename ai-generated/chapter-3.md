@@ -534,7 +534,7 @@ In Chapter 4, we flip the perspective completely: instead of using agents *as de
    - Copy the fixture into `os.tmpdir()` via `mkdtempSync` (skipping `node_modules` and `.git`), symlink **both** root `node_modules` and `frontend/node_modules` (whenever `existsSync`), and clean up in `finally`.
    - Compare two variants across at least **3 trials each**: `with-agents-md` (keeping `AGENTS.md` in context) vs. `no-agents-md` (removing `AGENTS.md` from the temp copy).
    - Hash all `*.test.*` files with **SHA-256** before and after `runAgentTask` (`testsUnmodified`), execute `npm test` out of band (`testsPassed`, rather than bare `node --test` so Vitest frontend suites also run cleanly), compute `passed = testsPassed && testsUnmodified`, and include `429` retry/backoff pacing.
-3. Run the eval harness, save the structured JSON results to `reports/15-14-eval-results.json` (plus an optional short analysis in `reports/exercise-15-14.md`), and commit `mini-agent/src/run-eval.ts` and your report.
+3. Run the eval harness, save the structured JSON results to `reports/15-14-eval-results.json`, and commit `mini-agent/src/run-eval.ts` and your results.
 
 ---
 
