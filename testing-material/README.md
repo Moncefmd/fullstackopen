@@ -20,7 +20,7 @@ Students build **two distinct projects** inside their single Part 15 submission 
 | Project | Origin | Role Across Part 15 |
 | :--- | :--- | :--- |
 | **`mini-agent/`** | Built from scratch by you (Chapters 1–2) | Your own OpenAI-compatible TypeScript coding agent and automated evaluation runner (Exercises `15.1`–`15.4`, `15.8*`, reused for evals & benchmarks in `15.14*` and `15.20*`). |
-| **`bloglist-legacy/`** | Copied from `testing-material/bloglist-legacy/` (`15.2`) | The evolved full-stack Bloglist app from Full Stack Open Parts 4–5 after two years of unguided "AI slop" — audited and repaired across backend, shared schemas, and React UI in Chapter 2 (`15.5`–`15.7`), hardened with a non-root Dev Container, `AGENTS.md`, type-checked ESLint, specs, Reading Lists, Skills, and CI in Chapter 3 (`15.9`–`15.14*`), and exposed via symlink-safe Zod export/import, MCP, and an agent-ergonomic `--json` CLI in Chapter 4 (`15.15`–`15.20*`). |
+| **`bloglist-legacy/`** | Copied from `testing-material/bloglist-legacy/` (`15.2`) | The evolved full-stack Bloglist app from Full Stack Open Parts 4–5 after two years of unguided "AI slop" — audited and repaired across backend, shared schemas, and React UI in Chapter 2 (`15.5`–`15.7`), hardened with a non-root Dev Container, `AGENTS.md`, type-checked ESLint, Skills & CI, specs, and Reading Lists in Chapter 3 (`15.9`–`15.14*`), and exposed via a framework-free `BlogService` domain core & optional safe JSON backup, MCP, untrusted data envelopes & capability policy gate, and an agent-ergonomic `--json` CLI in Chapter 4 (`15.15`–`15.20*`). |
 
 *(Plus `testing-material/notes-reference/`, which is strictly a read-only reference for the in-chapter Notes walkthrough examples — not a student project.)*
 
@@ -29,7 +29,7 @@ Students build **two distinct projects** inside their single Part 15 submission 
 ## Hardware and Prerequisites (Local Path)
 
 - **VS Code** ([code.visualstudio.com](https://code.visualstudio.com/))
-- **Node.js v26 LTS** (or newer; v24+ also works for native TypeScript execution)
+- **Node.js `24+`** (v24 LTS or v26 LTS, matching Full Stack Open Part 0, for native TypeScript execution)
 - **Disk space:** ~5–10 GB free
 - **Memory (RAM or VRAM):**
   - **8 GB RAM:** Use `ministral-3:3b` for lightweight `mini-agent/` loops and small single-file edits
@@ -132,13 +132,13 @@ Even though initial checks pass out of the box, the codebase has accumulated cla
 
 **How to set up and run the baseline:**
 
-1. Copy `testing-material/bloglist-legacy/` into `bloglist-legacy/` inside your Part 15 submission repository (`fullstack-open-part15/`).
-2. Install both root and frontend dependencies, plus Playwright browsers:
+1. Copy `testing-material/bloglist-legacy/` into `bloglist-legacy/` inside your Part 15 submission repository (`fullstack-open-part15/`) and ensure `*.db` and `*.sqlite*` (alongside `.env` and `node_modules/`) are in your root `.gitignore`.
+2. Install both root and frontend dependencies, plus Playwright's Chromium browser:
    ```bash
    cd bloglist-legacy
    npm install
    npm --prefix frontend install
-   npx playwright install --with-deps
+   npx playwright install --with-deps chromium
    ```
 3. Run the full-stack verification baseline:
    ```bash
@@ -146,8 +146,9 @@ Even though initial checks pass out of the box, the codebase has accumulated cla
    npm test
    npm run test:e2e
    ```
-4. For interactive local development, run the backend (`http://localhost:3003`) and Vite frontend (`http://localhost:5173`, proxying `/api`) in two terminals:
+4. For interactive local development, copy `.env.example` to `.env` (which defines `JWT_SECRET` and is loaded automatically by `npm start` and `npm run dev:backend` via `node --env-file-if-exists=.env`), then run the backend (`http://localhost:3003`) and Vite frontend (`http://localhost:5173`, proxying `/api`) in two terminals:
    ```bash
+   cp .env.example .env
    npm run dev:backend
    npm run dev:frontend
    ```
@@ -171,4 +172,4 @@ npm run verify   # tsc --noEmit && eslint . && node --test
 - **Dev Container cannot reach host Ollama on Linux:** Configure Ollama's systemd unit with `Environment="OLLAMA_HOST=0.0.0.0"`, restart `ollama`, and point the container to `http://host.docker.internal:11434`.
 - **Slow responses or out-of-memory errors:** Switch to `ministral-3:3b` for `mini-agent/`, close heavy applications, or swap to a free/student cloud tier from [Chapter 1](../ai-generated/chapter-1.md).
 - **Model ignores instructions or emits broken tool calls in Cline:** Check that Cline's **Context Window** is at least `16384` (`32768` recommended) so Ollama does not silently truncate Cline's ~10k–12k token system prompt, start a fresh task, and switch from `3b` to `8b+` or a cloud tier for multi-file edits.
-- **Playwright fails with missing browser or system libraries:** Run `npx playwright install --with-deps` inside `bloglist-legacy/`.
+- **Playwright fails with missing browser or system libraries:** Run `npx playwright install --with-deps chromium` inside `bloglist-legacy/`.

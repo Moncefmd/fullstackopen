@@ -115,19 +115,19 @@ Initialize your Part 15 submission repository (`fullstack-open-part15`) and prov
    - **Models check:** Normalize any trailing slash on `LLM_BASE_URL`, call `GET ${baseUrl}/models` (with `Authorization: Bearer ...` when `LLM_API_KEY` is set), print how many models were returned, and report whether `LLM_MODEL` appears in the list.
    - **1-turn completion & token budget check:** Call `POST ${baseUrl}/chat/completions` with `model: LLM_MODEL` and one `{ role: 'user', content: '...' }` message asking for a short reply (and optionally pass a long enough system prompt or inspect Ollama's `num_ctx` setting if using Ollama), then print the assistant's message and the returned `usage` (`prompt_tokens`, `completion_tokens`, `total_tokens`).
 5. **Swap models without touching code:** Run `node mini-agent/src/check-llm.ts` twice against **two different models or two different providers** by changing **only environment variables** (for example, `ministral-3:3b` vs. `ministral-3:8b` on Ollama, or local Ollama vs. Google AI Studio / OpenRouter). If you use Ollama with Cline, verify in Cline settings that your **Context Window** is set to at least `16384` (never default `2048`/`4096`).
-6. Record your chosen model/provider path(s), Cline/local context-window setting (if applicable), and the sanitized outputs from both `check-llm.ts` runs (with API keys redacted) in `mini-agent/README.md`. Verify `.env` is ignored by Git, then commit and push `.gitignore` and `mini-agent/`.
+6. Record your chosen model/provider path(s), Cline/local context-window setting (if applicable), and the sanitized outputs from both `check-llm.ts` runs (with API keys redacted) in `reports/15-1-endpoint-check.md`. Verify `.env` is ignored by Git, then commit and push `.gitignore`, `mini-agent/`, and `reports/15-1-endpoint-check.md`.
 
 ---
 
 ## 3. Checking Your Toolchain (and a TypeScript Surprise)
 
-Before connecting models to real files and tests, let's verify our local deterministic tools. We use **Node.js v26 LTS** (Node `v24+` also works), **npm**, **TypeScript**, **ESLint**, **Git**, **VS Code**, and **Docker** (which sandboxes our agents in Chapter 3).
+Before connecting models to real files and tests, let's verify our local deterministic tools. We use **Node.js 24+** (v24 LTS or v26 LTS, matching Full Stack Open Part 0), **npm**, **TypeScript**, **ESLint**, **Git**, **VS Code**, and **Docker** (which sandboxes our agents in Chapter 3).
 
 Check your versions in a terminal:
 
 ```bash
 $ node --version
-v26.x.x
+v24.x.x   # or v26.x.x
 $ npm --version
 11.x.x
 $ git --version
@@ -148,7 +148,7 @@ Seeing `Hello from Docker!` confirms your container runtime works.
 
 ### Native TypeScript Type-Stripping in Modern Node.js
 
-In Part 9, running TypeScript required `ts-node` or compiling to JavaScript first. Modern Node.js (`v24+` / `v26 LTS`) runs `.ts` files directly using native type-stripping. That is fast and convenient, yet it hides a surprise worth seeing firsthand.
+In Part 9, running TypeScript required `ts-node` or compiling to JavaScript first. Modern Node.js (`24+` / `v26`) runs `.ts` files directly using native type-stripping. That is fast and convenient, yet it hides a surprise worth seeing firsthand.
 
 Suppose we adapt Part 9b's `multiplier.ts` with TypeScript parameter types and a deliberate type bug on the last line:
 
@@ -256,19 +256,19 @@ In Chapter 2, you will inspect `bloglist-legacy/` cold and start uncovering what
 Finish initializing `mini-agent/` with strict TypeScript checking, bring `bloglist-legacy/` into your submission repository, and verify the full-stack baseline:
 
 1. Inside `mini-agent/`, finalize the TypeScript Node project:
-   - Ensure `package.json` has `"type": "module"`, `typescript` and `@types/node` in `devDependencies`, `"check-env": "node src/check-env.ts"`, `"check-llm": "node src/check-llm.ts"`, and `"typecheck": "tsc --noEmit"`.
+   - Ensure `package.json` has `"type": "module"`, `typescript` and `@types/node` (such as `^24.0.0` matching your Node `24+` baseline) in `devDependencies`, and these scripts: `"check-env": "node src/check-env.ts"`, `"check-llm": "node src/check-llm.ts"`, `"typecheck": "tsc --noEmit"`, and `"test": "node --test"` (adding `"test"` now ensures GitHub Actions CI in Chapter 3 runs cleanly).
    - Add `tsconfig.json` matching the baseline configuration from Section 3.
    - Create `mini-agent/src/check-env.ts` with a typed helper function that prints your Node.js version and OS platform.
 2. **Verify the type-stripping gap:** Temporarily introduce a type mismatch (or an `enum`) in `mini-agent/src/check-env.ts`, run both `node src/check-env.ts` and `npm run typecheck`, and note the difference in `mini-agent/README.md`. Then fix the code so `npm run check-env`, `npm run check-llm`, and `npm run typecheck` all exit with code `0`.
-3. Copy `testing-material/bloglist-legacy/` into `fullstack-open-part15/bloglist-legacy/` (and keep `node_modules/` out of Git).
-4. Install dependencies for both the backend/root and the React frontend, plus Playwright's browser binaries:
+3. Copy `testing-material/bloglist-legacy/` into `fullstack-open-part15/bloglist-legacy/` (keeping `node_modules/` out of Git), and add `*.db` and `*.sqlite*` to your root `.gitignore` so `bloglist.db` and SQLite sidecar files are never accidentally committed. Notice that `bloglist-legacy/.env.example` defines `JWT_SECRET` for local server runs (loaded automatically via `node --env-file-if-exists=.env` in `bloglist-legacy/package.json`); copy `.env.example` to `.env` if you run `npm run dev:backend` or `npm start` manually.
+4. Install dependencies for both the backend/root and the React frontend, plus Playwright's Chromium browser binary:
    ```bash
    cd bloglist-legacy
    npm install
    npm --prefix frontend install
-   npx playwright install --with-deps   # or: npx playwright install
+   npx playwright install --with-deps chromium   # or: npx playwright install chromium
    ```
-   *(If `--with-deps` requires `sudo` on your machine and you prefer not to install OS packages globally yet, run `npx playwright install` or verify test discovery with `npx playwright test --list`.)*
+   *(If `--with-deps` requires `sudo` on your machine and you prefer not to install OS packages globally yet, run `npx playwright install chromium` or verify test discovery with `npx playwright test --list`.)*
 5. Run the full-stack baseline checks inside `bloglist-legacy/` and confirm all pass:
    ```bash
    npm run typecheck
@@ -276,8 +276,8 @@ Finish initializing `mini-agent/` with strict TypeScript checking, bring `blogli
    npx playwright test --list
    npm run test:e2e
    ```
-6. At the repository root, create `README.md` recording your OS, Node.js version, TypeScript version, `docker run --rm hello-world` output, and a summary of your passing `mini-agent/` and `bloglist-legacy/` baseline checks.
-7. Inspect `git status` and `git diff` (confirming no `node_modules/` or `.env` files are tracked), then commit and push.
+6. At the repository root, create `README.md` recording your OS, Node.js (`24+`) version, TypeScript version, `docker run --rm hello-world` output, and a summary of your passing `mini-agent/` and `bloglist-legacy/` baseline checks.
+7. Inspect `git status` and `git diff` (confirming no `node_modules/`, `.env`, `*.db`, or `*.sqlite*` files are tracked), then commit and push.
 
 ---
 
