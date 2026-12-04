@@ -14,7 +14,6 @@ export function createBlogsRouter(db: DatabaseSync): Router {
       totalBlogs,
       totalLikes,
       mostLikedBlog: mostLiked ?? null,
-      estimatedReadingTimeMinutes: totalBlogs * 3,
     });
   });
 
@@ -58,7 +57,13 @@ export function createBlogsRouter(db: DatabaseSync): Router {
 
   router.get('/', (req, res) => {
     const tag = req.query.tag as string | undefined;
-    let blogs;
+    type BlogListRow = BlogRow & {
+      tags: string;
+      username: string;
+      userName: string;
+      commentCount?: number;
+    };
+    let blogs: BlogListRow[];
     if (tag) {
       blogs = db
         .prepare(
@@ -68,7 +73,7 @@ export function createBlogsRouter(db: DatabaseSync): Router {
            WHERE b.tags LIKE ?
            ORDER BY b.likes DESC, b.id ASC`,
         )
-        .all(`%${tag}%`);
+        .all(`%${tag}%`) as unknown as BlogListRow[];
     } else {
       blogs = db
         .prepare(
@@ -77,7 +82,13 @@ export function createBlogsRouter(db: DatabaseSync): Router {
            JOIN users u ON b.userId = u.id
            ORDER BY b.likes DESC, b.id ASC`,
         )
-        .all();
+        .all() as unknown as BlogListRow[];
+    }
+    for (const blog of blogs) {
+      const commentRow = db
+        .prepare('SELECT COUNT(*) as count FROM comments WHERE blogId = ?')
+        .get(blog.id) as { count: number };
+      blog.commentCount = commentRow.count;
     }
     res.json(blogs);
   });

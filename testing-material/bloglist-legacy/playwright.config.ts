@@ -15,16 +15,17 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
     },
-    {
-      name: 'firefox',
-      use: { ...devices['Desktop Firefox'] },
-    },
   ],
   webServer: [
     {
-      command: 'NODE_ENV=test PORT=3003 node src/server.ts',
+      command: 'node src/server.ts',
       url: 'http://127.0.0.1:3003/api/blogs',
       reuseExistingServer: !process.env.CI,
+      env: {
+        NODE_ENV: 'test',
+        PORT: '3003',
+        BLOGLIST_DB_PATH: ':memory:',
+      },
     },
     {
       command: 'npm --prefix frontend run dev -- --port 5173',

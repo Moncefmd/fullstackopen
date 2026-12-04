@@ -2,7 +2,7 @@ import path from 'node:path';
 import { createApp } from './app.ts';
 import { createDatabase, seedDatabase } from './db.ts';
 
-const dbPath = path.resolve(import.meta.dirname, '..', 'bloglist.db');
+const dbPath = process.env.BLOGLIST_DB_PATH ?? path.resolve(import.meta.dirname, '..', 'bloglist.db');
 const db = createDatabase(dbPath);
 seedDatabase(db);
 

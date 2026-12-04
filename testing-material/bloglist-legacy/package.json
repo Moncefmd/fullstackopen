@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node src/server.ts",
-    "dev:backend": "node --watch src/server.ts",
+    "start": "node --env-file-if-exists=.env src/server.ts",
+    "dev:backend": "node --env-file-if-exists=.env --watch src/server.ts",
     "dev:frontend": "npm --prefix frontend run dev",
     "build": "npm --prefix frontend run build",
     "typecheck": "tsc --noEmit && npm --prefix frontend run typecheck",
-    "test:backend": "node --test 'src/**/*.test.ts'",
+    "test:backend": "node --test \"src/**/*.test.ts\"",
     "test:frontend": "npm --prefix frontend test",
     "test": "npm run test:backend && npm run test:frontend",
     "test:e2e": "playwright test"
@@ -17,7 +17,7 @@
   "dependencies": {
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.2",
-    "zod": "^3.24.2"
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.52.0",

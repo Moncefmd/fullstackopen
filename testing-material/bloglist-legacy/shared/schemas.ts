@@ -10,6 +10,7 @@ export const BlogSchema = z.object({
   tags: z.string(),
   username: z.string().optional(),
   userName: z.string().optional(),
+  commentCount: z.number().optional(),
 });
 
 export const CreateBlogInputSchema = z.object({
