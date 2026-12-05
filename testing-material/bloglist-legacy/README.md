@@ -2,10 +2,10 @@
 
 A brownfield **Full-Stack TypeScript** application (Express 5 + `node:sqlite` backend, shared Zod schemas, React 19 + Vite frontend, and Playwright E2E) based on Full Stack Open Parts 4–5, after two years of unguided coding-agent ("AI slop") additions with no `AGENTS.md`, no ESLint, and minimal test coverage.
 
-This is the **single continuous application project** you work on across Part 15 (Chapters 2–4):
-- **Chapter 2:** Audit the codebase, prove defects with failing regression tests, and repair them cleanly.
-- **Chapter 3:** Sandbox the repo in a Dev Container, add `AGENTS.md`, ESLint, specs, Reading Lists, CI, Skills, and run automated evals.
-- **Chapter 4:** Expose Bloglist to agents via MCP (`stdio` + Streamable HTTP), defend against indirect prompt injection, and build an agent-friendly `--json` CLI.
+This is the **single continuous application project** you work on across Part 15 (Chapters 3–5):
+- **Chapter 3:** Audit the codebase, prove defects with failing regression tests, repair them cleanly, and lock down the repo with a non-root Dev Container, `AGENTS.md`, type-checked ESLint, a reusable `verify-pr` Skill, and GitHub Actions CI.
+- **Chapter 4:** Write a plain-Markdown spec, deliver full-stack Reading Lists as vertical-slice PRs, and run a fresh-context review plus SHA-256 test-immutability guard.
+- **Chapter 5:** Extract a framework-free `BlogService`, expose Bloglist via MCP `stdio` (with indirect prompt-injection capability gates) and an agent-ergonomic `--json` CLI tested with `execFile`.
 
 ## Project Structure
 

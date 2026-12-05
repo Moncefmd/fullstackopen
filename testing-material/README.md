@@ -10,17 +10,18 @@ title: "Testing Material: Local Model Setup & Test Projects"
 This directory contains three things:
 
 1. A **step-by-step guide** to running a **100% local, private coding agent** (**Ollama + Ministral 3 + VS Code Cline**) with zero cloud accounts, zero API keys, and zero data leaving your machine.
-2. **One student brownfield starter project — `bloglist-legacy/` ("Bloglist, Two Years Later")** — a full-stack TypeScript application used continuously across Chapters 2–4 of [Part 15](../ai-generated/index.md), compatible with **any** model or provider you choose in [Chapter 1](../ai-generated/chapter-1.md) (whether local Ollama or free/student cloud tiers from GitHub Copilot, Google, OpenAI, or Anthropic).
+2. **One student brownfield starter project — `bloglist-legacy/` ("Bloglist, Two Years Later")** — a full-stack TypeScript application used across Chapters 3–5 of [Part 15](../ai-generated/index.md), compatible with **any** model or provider you choose in [Chapter 1](../ai-generated/chapter-1.md) (whether local Ollama or free/student cloud tiers from GitHub Copilot, Google, OpenAI, or Anthropic).
 3. **One prose walkthrough reference app — `notes-reference/`** — the final, runnable state of the lightweight "Notes" app used for teaching examples in the prose (for reading and verification only; students do **not** copy this into their submission repository).
 
 ### What Lives Where in Part 15
 
-Students build **two distinct projects** inside their single Part 15 submission repository (`fullstack-open-part15/`):
+Students work through **three progressive stages** inside their single Part 15 submission repository (`fullstack-open-part15/`):
 
 | Project | Origin | Role Across Part 15 |
 | :--- | :--- | :--- |
-| **`mini-agent/`** | Built from scratch by you (Chapters 1–2) | Your own OpenAI-compatible TypeScript coding agent and automated evaluation runner (Exercises `15.1`–`15.4`, `15.8*`, reused for evals & benchmarks in `15.14*` and `15.20*`). |
-| **`bloglist-legacy/`** | Copied from `testing-material/bloglist-legacy/` (`15.2`) | The evolved full-stack Bloglist app from Full Stack Open Parts 4–5 after two years of unguided "AI slop" — audited and repaired across backend, shared schemas, and React UI in Chapter 2 (`15.5`–`15.7`), hardened with a non-root Dev Container, `AGENTS.md`, type-checked ESLint, Skills & CI, specs, and Reading Lists in Chapter 3 (`15.9`–`15.14*`), and exposed via a framework-free `BlogService` domain core & optional safe JSON backup, MCP, untrusted data envelopes & capability policy gate, and an agent-ergonomic `--json` CLI in Chapter 4 (`15.15`–`15.20*`). |
+| **`vibe-lab/`** | Vibe-coded from scratch (Chapter 1) | Rapid conversational prototyping and edge-case auditing with `node:test` (Exercises `15.2`–`15.3`). |
+| **`mini-agent/`** | Built from scratch by you (Chapters 1–2) | Your minimal OpenAI-compatible TypeScript coding agent with read/search tools, basic workspace confinement, safe `edit_file`, and bounded `run_tests` (Exercises `15.1`, `15.4`–`15.6`). |
+| **`bloglist-legacy/`** | Copied from `testing-material/bloglist-legacy/` (`15.7`) | The evolved full-stack Bloglist app from Full Stack Open Parts 4–5 after two years of unguided "AI slop" — audited, repaired, and guarded with a non-root Dev Container, `AGENTS.md`, type-checked ESLint, Skills & CI in Chapter 3 (`15.7`–`15.10`), extended with spec-driven Reading Lists, fresh-context review & SHA-256 test immutability in Chapter 4 (`15.11`–`15.14`), and exposed via a framework-free `BlogService` domain core, MCP `stdio`, capability gates, and an agent-ergonomic `--json` CLI in Chapter 5 (`15.15`–`15.18`). |
 
 *(Plus `testing-material/notes-reference/`, which is strictly a read-only reference for the in-chapter Notes walkthrough examples — not a student project.)*
 
@@ -29,7 +30,7 @@ Students build **two distinct projects** inside their single Part 15 submission 
 ## Hardware and Prerequisites (Local Path)
 
 - **VS Code** ([code.visualstudio.com](https://code.visualstudio.com/))
-- **Node.js `24+`** (v24 LTS or v26 LTS, matching Full Stack Open Part 0, for native TypeScript execution)
+- **Node.js `>= 24.2` (latest 24 LTS)** (upgraded in Part 15 for native TypeScript execution and `import.meta.main`)
 - **Disk space:** ~5–10 GB free
 - **Memory (RAM or VRAM):**
   - **8 GB RAM:** Use `ministral-3:3b` for lightweight `mini-agent/` loops and small single-file edits
@@ -40,7 +41,7 @@ Students build **two distinct projects** inside their single Part 15 submission 
 
 When choosing between `ministral-3:3b` and `ministral-3:8b` (or a cloud tier), keep **Turn-1 prompt overhead** in mind:
 
-- **Cline sends ~10k–12k tokens on Turn 1** (its system prompt, workspace environment block, and schemas for its built-in tools) before counting your prompt or the files it opens. By comparison, your custom `mini-agent/` in Chapter 2 uses only ~1.5k tokens of prompt overhead.
+- **Cline sends ~10k–12k tokens on Turn 1** (its system prompt, workspace environment block, and schemas for its built-in tools) before counting your prompt or the files it opens. By comparison, your minimal `mini-agent/` in Chapter 1 uses only ~1.5k tokens of prompt overhead.
 - **Ollama defaults `num_ctx` to `2048` or `4096`** on `/v1/chat/completions` unless explicitly increased—and **silently truncates the earliest tokens** (the top of Cline's system instructions) without returning an HTTP error.
 - **Practical takeaway:** `ministral-3:3b` works well for lightweight `mini-agent/` loops and isolated single-file scripts, whereas **Cline + multi-file full-stack tasks** across `bloglist-legacy/` (`shared/`, Express routes, React components, and tests) realistically need **`ministral-3:8b` (or `14b`) with `Context Window` set to `16384`–`32768`**, or a free/student cloud tier.
 
@@ -50,7 +51,7 @@ When choosing between `ministral-3:3b` and `ministral-3:8b` (or a cloud tier), k
 
 ## Step 1: Install Ollama
 
-[Ollama](https://ollama.com/) runs open-weight models locally on your computer and exposes both its native API (`http://localhost:11434`) and an **OpenAI-compatible `/v1` API** (`http://localhost:11434/v1`) used by our Chapter 2 TypeScript agent.
+[Ollama](https://ollama.com/) runs open-weight models locally on your computer and exposes both its native API (`http://localhost:11434`) and an **OpenAI-compatible `/v1` API** (`http://localhost:11434/v1`) used by our Chapter 1 TypeScript agent.
 
 - **macOS:** Download the installer from [ollama.com/download](https://ollama.com/download), or run `brew install ollama`.
 - **Windows:** Download and run the installer from [ollama.com/download](https://ollama.com/download).
@@ -120,7 +121,7 @@ If you also want inline tab-autocomplete alongside chat:
 
 ## Step 4: Explore the Starter & Reference Projects
 
-### 1. `bloglist-legacy/` — Student Starter: "Bloglist, Two Years Later" (Chapters 2–4, Exercises `15.2`, `15.5`–`15.20*`)
+### 1. `bloglist-legacy/` — Student Starter: "Bloglist, Two Years Later" (Chapters 3–5, Exercises `15.7`–`15.18`)
 
 **Why it exists:** A realistic brownfield **Full-Stack TypeScript** application returning to Full Stack Open's Bloglist (Parts 4–5) after two years of unguided coding-agent ("vibe coder") additions:
 - `src/` — Express 5 + `node:sqlite` backend (`app.ts`, `db.ts`, `routes/`, `utils/`, `server.ts`) and `node:test` backend tests
@@ -128,7 +129,7 @@ If you also want inline tab-autocomplete alongside chat:
 - `frontend/` — React 19 + Vite UI with Vitest + React Testing Library tests
 - `e2e/` — Playwright end-to-end browser tests (`bloglist.spec.ts`)
 
-Even though initial checks pass out of the box, the codebase has accumulated classic AI-slop defects and missing guardrails. You will audit and repair it in Chapter 2, wrap it in a Dev Container, `AGENTS.md`, ESLint, CI, Skills, specs, and Reading Lists in Chapter 3, and extract a `BlogService` domain core with MCP, a capability policy gate, and a `--json` CLI in Chapter 4.
+Even though initial checks pass out of the box, the codebase has accumulated classic AI-slop defects and missing guardrails. You will audit, repair, and wrap it in a Dev Container, `AGENTS.md`, ESLint, Skills, and CI in Chapter 3, ship spec-driven Reading Lists with fresh-context review and SHA-256 test immutability in Chapter 4, and extract a `BlogService` domain core exposed via MCP `stdio`, capability security, and an agent-ergonomic `--json` CLI in Chapter 5.
 
 **How to set up and run the baseline:**
 
@@ -152,7 +153,7 @@ Even though initial checks pass out of the box, the codebase has accumulated cla
    npm run dev:backend
    npm run dev:frontend
    ```
-5. Follow the exercises in [Chapter 1](../ai-generated/chapter-1.md) through [Chapter 4](../ai-generated/chapter-4.md).
+5. Follow the exercises in [Chapter 1](../ai-generated/chapter-1.md) through [Chapter 5](../ai-generated/chapter-5.md).
 
 ### 2. `notes-reference/` — Prose Walkthrough Reference: "Notes" (Read-Only Reference)
 

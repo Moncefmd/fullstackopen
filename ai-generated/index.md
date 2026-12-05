@@ -6,107 +6,94 @@ Welcome to Part 15 of [Full Stack Open](https://fullstackopen.com/), dedicated t
 
 In Parts 0–14, we built web applications, tests, containers, and CI/CD pipelines by hand. In Part 1d, we also took a brief look at using language models as a "copilot" while remembering Brian Kernighan's debugging law: *if you cannot understand the code you wrote, you cannot debug it*.
 
-In this part, we move from inline autocomplete and chat windows to **AI coding agents**—systems that read repositories, edit multiple files, run tests, and iterate on compiler errors—and study how to integrate them into a disciplined software engineering workflow without sacrificing code quality, security, or ownership.
+In this part, we move from inline autocomplete to **AI coding agents**—systems that read repositories, edit multiple files, and iterate on compiler and test errors—and study how to integrate them into a disciplined software engineering workflow without sacrificing code quality, security, or ownership.
 
-Across all four chapters, you will build and evolve **two clearly separated projects** inside a single submission repository (`fullstack-open-part15/`):
+Across five focused chapters, you will work through **three progressive stages** inside a single submission repository (`fullstack-open-part15/`):
 
 | Project | Origin | Responsibility Across Part 15 |
 | :--- | :--- | :--- |
-| **`mini-agent/`** | Built from scratch by you (Ch 1–2) | **The Agent Harness & Eval Runner:** Starts as a model endpoint & context-window check (`15.1`) and toolchain baseline (`15.2`), grows into your own hardened TypeScript coding agent with symlink-safe path sandboxing, mutation tools, `run_tests`, HTTP `429` backoff, and prompt-caching/truncation telemetry (`15.3`–`15.4`, `15.8*`), and is reused as the automated eval (`15.14*`) and MCP-vs.-CLI benchmark runner (`15.20*`). |
-| **`bloglist-legacy/`** | Copied from `testing-material/bloglist-legacy/` (`15.2`) | **The Brownfield Full-Stack App ("Bloglist, Two Years Later"):** Full Stack Open's familiar Express + TypeScript + React + Playwright Bloglist app after two years of unguided "AI slop." You audit and repair it across backend, shared schemas, and React UI in Chapter 2 (`15.5`–`15.7`), wrap it in a non-root Dev Container, `AGENTS.md`, type-checked ESLint, Skills & CI, specs, full-stack Reading Lists, and evals in Chapter 3 (`15.9`–`15.14*`), and expose it to agents via a framework-free `BlogService` domain core & optional safe JSON backup, MCP (`stdio` + Streamable HTTP), untrusted data envelopes & deterministic capability policy gate, and an agent-ergonomic `--json` CLI in Chapter 4 (`15.15`–`15.20*`). |
+| **`vibe-lab/`** | Vibe-coded from scratch (Chapter 1) | **Getting Started & Vibing (`15.1`–`15.3`):** Configure your local or free/student coding agent, verify `/v1` model swapping, vibe-code a micro-app, and uncover edge-case bugs with `node:test`. |
+| **`mini-agent/`** | Built from scratch by you (Chapters 1–2) | **Under the Hood (`15.1`, `15.4`–`15.6`):** Build a minimal TypeScript coding agent with workspace-confined `search_files` / `read_file`, safe `edit_file`, bounded `run_tests`, and `maxTurns`, then run it live to fix a failing test fixture. |
+| **`bloglist-legacy/`** | Copied from `testing-material/bloglist-legacy/` (`15.7`) | **Taming Brownfield Code & Developing For Agents (Chapters 3–5):** Audit and repair AI-slop defects (`15.7`–`15.8`), sandbox with Dev Containers, `AGENTS.md`, ESLint & CI (`15.9`–`15.10`), ship spec-driven Reading Lists with fresh-context review & SHA-256 test immutability (`15.11`–`15.14`), and expose `BlogService` via MCP `stdio`, capability gates, and a `--json` CLI (`15.15`–`15.18`). |
 
-> **Note on the prose reference app:** `testing-material/notes-reference/` contains the final, runnable state of the lightweight **Notes** walkthrough app (`AGENTS.md`, plain-Markdown spec, Skill, type-checked ESLint, symlink-safe Zod persistence, MCP `stdio` + Streamable HTTP, and `--json` CLI) used for teaching examples. It is a read-only reference—your own exercises live strictly inside `mini-agent/` and `bloglist-legacy/`.
+> **Note on the prose reference app:** [`testing-material/notes-reference/`](../testing-material/notes-reference/README.md) contains the final, runnable state of the lightweight **Notes** walkthrough app (`AGENTS.md`, plain-Markdown spec, Skill, type-checked ESLint, symlink-safe Zod persistence, MCP `stdio` + Streamable HTTP, and `--json` CLI) used for teaching examples. It is a read-only reference—your own exercises live inside `vibe-lab/`, `mini-agent/`, and `bloglist-legacy/`.
 
-Rather than locking you into a single vendor, we will learn how to:
+### Prerequisites and Submissions
 
-1. **Choose and swap models freely** (Chapter 1 | Exercises `15.1`–`15.2`): Swap between free/student cloud tiers (GitHub Student Developer Pack, Google AI Studio / Antigravity CLI, OpenAI / Codex CLI, Anthropic / Claude) and a 100% local open-weight setup (**Ministral 3** via **Ollama**), understand Cline's Turn-1 prompt overhead vs. Ollama's silent `num_ctx` truncation, master Node.js `24+` (and v26 LTS) native TypeScript type-stripping vs. `tsc --noEmit`, and verify the full-stack `bloglist-legacy/` baseline.
-2. **Understand the machinery and audit AI slop** (Chapter 2 | Exercises `15.3`–`15.8*`): Build a hardened OpenAI-compatible TypeScript agent harness (`mini-agent/`) from scratch with `search_files` (`grep`), bounded `read_file`, symlink-safe path sandboxing, safe mutation tools (`edit_file`, `create_file`), `run_tests`, HTTP `429` backoff, and prompt-caching/truncation telemetry; then audit `bloglist-legacy/` cold, write failing regression tests first, remediate security, transaction, N+1 query, error-handling, and XSS invariants, and run a hybrid human + agent cross-layer debugging lab.
-3. **Engineer the agentic workflow** (Chapter 3 | Exercises `15.9`–`15.14*`): Sandbox your repository inside a root-mounted non-root Docker Dev Container, establish context engineering (`AGENTS.md`) and type-checked ESLint guardrails (`GET /api/authors`), package a reusable Verify Skill with GitHub Actions CI and a `<300` LOC guardrails PR, write a plain-Markdown spec and implement full-stack Reading Lists as `<300` LOC CI-verified vertical-slice PRs, and run a multi-trial eval harness with SHA-256 test immutability.
-4. **Develop for agents** (Chapter 4 | Exercises `15.15`–`15.20*`): Flip the perspective and expose `bloglist-legacy/` *to* agents via a framework-free `BlogService` domain core & optional symlink-safe JSON backup, a modern **MCP TypeScript SDK v2** server (`stdio` and Streamable HTTP `/mcp` with Bearer auth and portless `allowedHosts`), untrusted data envelopes & a deterministic capability policy gate, an agent-ergonomic `--json` CLI with `--dry-run` and URL validation, and a head-to-head MCP vs. CLI benchmark with a host `destructiveHint` gate.
+Before starting, you should be comfortable with **React** (Parts 1–2 & 5), **Node.js / Express** (Part 0 & Part 3; Part 15 uses **Node.js 24 LTS `>= 24.2`**), **automated testing** with `node:test`, **Vitest / React Testing Library**, and **Playwright E2E** (Parts 4–5), **TypeScript** (Part 9), **Docker** (Part 12), and **relational schemas** (Part 13).
 
-### Prerequisites, Grading, and Submissions
+You do **not** need a paid subscription to complete this part. Every exercise works with free/student cloud tiers (GitHub Student Developer Pack, Google AI Studio / Gemini CLI, OpenAI / Codex CLI, Anthropic / Claude) **or** 100% locally on your own machine using Ollama + Ministral 3—and you can switch models between exercises without changing your workflow.
 
-Before starting, you should be comfortable with **React** (Parts 1–2 & 5), **Node.js `24+` / Express** (Part 0 & Part 3), **automated testing** with `node:test`, **Vitest / React Testing Library**, and **Playwright E2E** (Parts 4–5), **TypeScript** (Part 9), and **Docker** (Part 12).
-
-> **Grading (1 ECTS Pass/Fail):** Part 15 is graded **Pass/Fail for 1 ECTS credit**. Completing all **16 core exercises** (`15.1`–`15.7`, `15.9`–`15.13`, `15.15`–`15.16`, `15.18`–`15.19`) passes the 1 ECTS extension. The four exercises marked with `*` (`15.8*`, `15.14*`, `15.17*`, and `15.20*`) are **optional advanced challenges** and are not required to pass.
-
-All **20 exercises (`15.1`–`15.20*`)** in this part are submitted to a **single GitHub repository** (for example, `fullstack-open-part15`) with the following structure as we progress through the chapters (`*` denotes optional/advanced challenges):
+All **18 exercises (`15.1`–`15.18`)** in this part are required and submitted to a **single GitHub repository** (for example, `fullstack-open-part15`):
 
 ```text
 fullstack-open-part15/
-├── .gitignore                  # Exercise 15.1–15.2 (ignores node_modules/, .env*, *.db, *.sqlite*)
-├── .github/workflows/
-│   └── ci.yml                  # Exercise 15.11 (GitHub Actions CI across mini-agent/ & bloglist-legacy/)
-├── mini-agent/                 # Project 1: Standalone agent harness & eval runner
+├── .gitignore                      # Ex 15.1, 15.7 (ignores node_modules/, .env*, *.db, *.sqlite*, playwright-report/, test-results/)
+├── .github/
+│   ├── pull_request_template.md    # Ex 15.10 (Structured PR & diff budget checklist)
+│   └── workflows/
+│       └── ci.yml                  # Ex 15.10 (GitHub Actions CI for mini-agent/ & bloglist-legacy/)
+├── vibe-lab/                       # Chapter 1: Rapid vibe-coding & edge-case audit (Ex 15.2–15.3)
+├── mini-agent/                     # Chapters 1–2: Minimal coding agent harness
+│   ├── fixtures/buggy-math/        # Ex 15.6 (Live closed-loop bug-fix target)
 │   ├── src/
-│   │   ├── check-llm.ts        # Exercise 15.1 (model endpoint & context window check)
-│   │   ├── check-env.ts        # Exercise 15.2 (Node 24+ toolchain & native TS type-stripping check)
-│   │   ├── tools.ts            # Exercises 15.3–15.4 (search_files, bounded read_file, symlink sandbox, edit/create, run_tests)
-│   │   ├── llm.ts              # Exercises 15.4, 15.8* (HTTP 429 backoff & token/cache telemetry)
-│   │   ├── agent.ts            # Exercises 15.3–15.4, 15.8* (parameterized runAgentTask loop)
-│   │   ├── agent.test.ts       # Exercises 15.3–15.4, 15.8* (confinement, edit_file, backoff & budget tests)
-│   │   ├── run-eval.ts         # Exercise 15.14* (multi-trial eval runner with SHA-256 test immutability)
-│   │   └── mcp-vs-cli.ts       # Exercise 15.20* (head-to-head MCP vs. CLI benchmark with host destructiveHint gate)
+│   │   ├── check-llm.ts            # Ex 15.1 (model endpoint & per-turn usage check)
+│   │   ├── tools.ts                # Ex 15.4–15.5 (search_files, read_file, edit_file, run_tests, confinement)
+│   │   ├── agent.ts                # Ex 15.4–15.5 (stateless loop, normalized messages, maxTurns)
+│   │   └── agent.test.ts           # Ex 15.5 (tools, error recovery & budget unit tests)
 │   ├── package.json
 │   └── tsconfig.json
-├── bloglist-legacy/            # Project 2: Brownfield Full-Stack "Bloglist, Two Years Later" app
-│   ├── .devcontainer/
-│   │   └── devcontainer.json   # Exercise 15.9 (non-root Dev Container with repo-root mount if .git/ is above)
-│   ├── .agents/skills/         # Exercise 15.11 (reusable verify-pr skill)
-│   ├── AGENTS.md               # Exercise 15.10 (repo conventions & verification rules)
-│   ├── eslint.config.mjs       # Exercise 15.10 (type-checked ESLint incl. no-console for MCP)
-│   ├── specs/                  # Exercise 15.12 (plain-Markdown spec for Full-Stack Reading Lists)
+├── bloglist-legacy/                # Chapters 3–5: Brownfield Full-Stack Bloglist app
+│   ├── .devcontainer/              # Ex 15.9 (non-root Dev Container + Playwright deps)
+│   ├── .agents/skills/             # Ex 15.10 (reusable verify-pr skill)
+│   ├── AGENTS.md                   # Ex 15.9 (concise repo conventions & verification rules)
+│   ├── eslint.config.mjs           # Ex 15.9 (type-checked ESLint incl. no-console for MCP)
+│   ├── specs/                      # Ex 15.11 (plain-Markdown spec for Reading Lists)
+│   ├── scripts/                    # Ex 15.14 (SHA-256 test-immutability check)
 │   ├── shared/
-│   │   └── schemas.ts          # Shared Zod schemas & inferred TypeScript types
+│   │   └── schemas.ts              # Shared Zod schemas & inferred TypeScript types
 │   ├── src/
-│   │   ├── db.ts               # Exercises 15.5–15.6, 15.12–15.13 (SQLite schema & reading_lists)
-│   │   ├── services/           # Exercise 15.15 (framework-free BlogService domain core & optional safe JSON backup)
-│   │   ├── routes/             # Exercises 15.5–15.6, 15.10, 15.13 (blogs, authors, readinglists)
-│   │   ├── utils/              # Exercises 15.6, 15.15, 15.18 (helpers, symlink-safe paths, untrusted envelopes & policy gate)
-│   │   ├── mcp.ts              # Exercise 15.16 (MCP SDK v2 stdio server)
-│   │   ├── mcp-http.ts         # Exercise 15.17* (Streamable HTTP /mcp with Bearer auth & portless allowedHosts)
-│   │   └── cli.ts              # Exercise 15.19 (agent-ergonomic --json CLI with --dry-run & URL validation)
-│   ├── frontend/               # React 19 + Vite + Vitest/RTL UI (Exercises 15.2, 15.6–15.7, 15.13)
-│   ├── e2e/                    # Playwright E2E tests (Exercises 15.2, 15.7, 15.13)
+│   │   ├── db.ts                   # Ex 15.8, 15.12 (SQLite schema & reading_lists)
+│   │   ├── services/               # Ex 15.15 (framework-free BlogService core)
+│   │   ├── routes/                 # Ex 15.8, 15.12, 15.15 (blogs, readinglists)
+│   │   ├── utils/                  # Ex 15.8, 15.17 (middleware, comments-reader & policy gate)
+│   │   ├── mcp.ts                  # Ex 15.16–15.17 (MCP SDK v2 stdio server)
+│   │   ├── cli.ts                  # Ex 15.18 (agent-ergonomic --json CLI with --dry-run)
+│   │   └── cli.test.ts             # Ex 15.18 (execFile subprocess contract tests)
+│   ├── frontend/                   # React 19 + Vite + Vitest/RTL UI (Ex 15.7–15.8, 15.13)
+│   ├── e2e/                        # Playwright E2E tests (Ex 15.7–15.8, 15.13)
 │   ├── playwright.config.ts
 │   ├── package.json
 │   └── tsconfig.json
-└── reports/                    # Concise lab reports & benchmark reflections
-    ├── 15-1-endpoint-check.md  # Exercise 15.1 (model endpoint & context window verification)
-    ├── 15-5-slop-audit.md      # Exercise 15.5 (unspoiled brownfield audit findings)
-    ├── 15-7-hybrid-debugging.md# Exercise 15.7 (hybrid human + agent cross-layer debugging lab)
-    ├── 15-14-eval-results.json # Optional (*): Multi-trial eval results & SHA-256 verification
-    └── 15-20-mcp-vs-cli.md     # Optional (*): Head-to-head MCP vs. CLI benchmark report
+└── reports/                        # Concise lab reports
+    ├── 15-1-endpoint-check.md      # Ex 15.1 (model endpoint & context window verification)
+    ├── 15-6-mini-agent-loop.md     # Ex 15.6 (live closed-loop mini-agent trace)
+    ├── 15-7-slop-audit.md          # Ex 15.7 (unspoiled AI-slop audit findings)
+    └── 15-14-fresh-review.md       # Ex 15.14 (fresh-context spec/diff audit)
 ```
 
-You do **not** need a paid subscription to complete this part. Every exercise works with free/student cloud tiers **or** 100% locally on your own machine using Ollama + Ministral 3—and you can switch models between exercises (or even mid-exercise) without changing your workflow.
-
-### Exercise Summary (`15.1`–`15.20*`)
-
-Completing the **16 core exercises** passes the 1-credit (Pass/Fail) extension; exercises marked with `*` (`15.8*`, `15.14*`, `15.17*`, `15.20*`) are optional advanced challenges.
+### Exercise Summary (`15.1`–`15.18`)
 
 | Chapter | Exercise | Title | Target |
 | :--- | :--- | :--- | :--- |
-| **Ch 1** | `15.1` | Model Endpoint & Context Window Check | `mini-agent/src/check-llm.ts`, `reports/15-1-endpoint-check.md` |
-| **Ch 1** | `15.2` | Submission Workspace & Full-Stack Baseline | `mini-agent/`, `bloglist-legacy/`, root `.gitignore` (`*.db` / `*.sqlite*`) |
-| **Ch 2** | `15.3` | Read-Only Agent Loop, `search_files` (`grep`), Bounded `read_file` & Symlink Sandbox | `mini-agent/` |
-| **Ch 2** | `15.4` | Safe Mutation Tools (`edit_file`, `create_file`), `run_tests`, & HTTP `429` Backoff | `mini-agent/` |
-| **Ch 2** | `15.5` | Unspoiled AI Slop & Security Audit — Red Tests First | `bloglist-legacy/`, `reports/15-5-slop-audit.md` |
-| **Ch 2** | `15.6` | Remediating Security, Transaction, N+1 Query, Error-Handling & XSS Invariants | `bloglist-legacy/` |
-| **Ch 2** | `15.7` | Hybrid Human + Agent Cross-Layer Debugging Lab | `bloglist-legacy/`, `reports/15-7-hybrid-debugging.md` |
-| **Ch 2** | `15.8*` | Prompt-Caching & Context-Truncation Telemetry | `mini-agent/` |
-| **Ch 3** | `15.9` | Non-Root Dev Container Sandboxing | `bloglist-legacy/.devcontainer/` |
-| **Ch 3** | `15.10` | `AGENTS.md`, Type-Checked ESLint Guardrails & `GET /api/authors` | `bloglist-legacy/` |
-| **Ch 3** | `15.11` | Reusable Verify Skill, GitHub Actions CI & `<300` LOC Guardrails PR | `bloglist-legacy/.agents/skills/`, `.github/` |
-| **Ch 3** | `15.12` | Plain-Markdown Spec for Full-Stack Reading Lists | `bloglist-legacy/specs/` |
-| **Ch 3** | `15.13` | Full-Stack Reading Lists Vertical Slices as `<300` LOC CI-Verified PRs | `bloglist-legacy/` |
-| **Ch 3** | `15.14*` | Multi-Trial Eval Harness with SHA-256 Test Immutability | `mini-agent/`, `reports/15-14-eval-results.json` |
-| **Ch 4** | `15.15` | Framework-Free `BlogService` Domain Core & Optional Safe JSON Backup | `bloglist-legacy/src/services/` |
-| **Ch 4** | `15.16` | Bloglist `stdio` MCP v2 Server | `bloglist-legacy/` |
-| **Ch 4** | `15.17*` | Streamable HTTP `/mcp` with Bearer Auth & Portless `allowedHosts` | `bloglist-legacy/` |
-| **Ch 4** | `15.18` | Untrusted Data Envelopes & Deterministic Capability Policy Gate | `bloglist-legacy/` |
-| **Ch 4** | `15.19` | Agent-Ergonomic `--json` CLI with `--dry-run` & URL Validation | `bloglist-legacy/` |
-| **Ch 4** | `15.20*` | Head-to-Head MCP vs. CLI Benchmark with Host `destructiveHint` Gate | `mini-agent/`, `reports/15-20-mcp-vs-cli.md` |
+| **Ch 1 (`15a`)** | `15.1` | Coding Agent Setup & Model Endpoint Check | `mini-agent/`, root `.gitignore`, `reports/15-1-endpoint-check.md` |
+| **Ch 1 (`15a`)** | `15.2` | Vibe-Code a Standalone Micro-App | `vibe-lab/` |
+| **Ch 1 (`15a`)** | `15.3` | Audit the Vibe-Coded Diff & Catch Edge Cases | `vibe-lab/src/app.test.ts`, `vibe-lab/README.md` |
+| **Ch 2 (`15b`)** | `15.4` | Minimal Read-Only Agent Loop | `mini-agent/src/tools.ts`, `agent.ts` |
+| **Ch 2 (`15b`)** | `15.5` | Safe `edit_file`, Bounded `run_tests` & Unit Tests | `mini-agent/src/tools.ts`, `agent.ts`, `agent.test.ts` |
+| **Ch 2 (`15b`)** | `15.6` | Live Closed-Loop Bug Fix with `mini-agent` | `mini-agent/fixtures/buggy-math/`, `reports/15-6-mini-agent-loop.md` |
+| **Ch 3 (`15c`)** | `15.7` | Unspoiled Brownfield Audit & Red Regression Tests | `bloglist-legacy/`, `reports/15-7-slop-audit.md` |
+| **Ch 3 (`15c`)** | `15.8` | Plan-First Remediation & Cross-Layer Debugging | `bloglist-legacy/` |
+| **Ch 3 (`15c`)** | `15.9` | Non-Root Dev Container, `AGENTS.md` & Type-Checked ESLint | `bloglist-legacy/.devcontainer/`, `AGENTS.md`, `eslint.config.mjs` |
+| **Ch 3 (`15c`)** | `15.10` | Reusable Verify Skill, PR Template & GitHub Actions CI | `bloglist-legacy/.agents/skills/`, `.github/` |
+| **Ch 4 (`15d`)** | `15.11` | Plain-Markdown Spec for Full-Stack Reading Lists | `bloglist-legacy/specs/reading-lists.md` |
+| **Ch 4 (`15d`)** | `15.12` | Reading Lists — Backend Vertical Slice PR | `bloglist-legacy/` |
+| **Ch 4 (`15d`)** | `15.13` | Reading Lists — Frontend & Playwright E2E Vertical Slice PR | `bloglist-legacy/` |
+| **Ch 4 (`15d`)** | `15.14` | Fresh-Context Review & SHA-256 Test-Immutability Guard | `bloglist-legacy/scripts/`, `reports/15-14-fresh-review.md` |
+| **Ch 5 (`15e`)** | `15.15` | Extracting a Framework-Free `BlogService` Domain Core | `bloglist-legacy/src/services/` |
+| **Ch 5 (`15e`)** | `15.16` | Bloglist `stdio` MCP SDK v2 Server | `bloglist-legacy/src/mcp.ts`, `mcp.test.ts` |
+| **Ch 5 (`15e`)** | `15.17` | Untrusted Data Envelopes & Deterministic Capability Gate | `bloglist-legacy/src/utils/comments-reader.ts`, `mcp.ts` |
+| **Ch 5 (`15e`)** | `15.18` | Agent-Ergonomic `--json` CLI, `execFile` Tests & Tradeoff Note | `bloglist-legacy/src/cli.ts`, `cli.test.ts`, `README.md` |
 
 ## Chapters
 
@@ -166,34 +153,42 @@ Completing the **16 core exercises** passes the 1-credit (Pass/Fail) extension; 
 <div class="card-grid">
   <div class="card">
     <div>
-      <h3>Chapter 1</h3>
-      <p><strong>Getting Started (Ex 15.1–15.2)</strong><br>Why agentic workflows matter, ground rules, model endpoints &amp; silent <code>num_ctx</code> truncation, Node.js <code>24+</code> (and v26 LTS) native TypeScript type-stripping vs. <code>tsc --noEmit</code>, and the full-stack <code>bloglist-legacy/</code> baseline.</p>
+      <h3>Chapter 1 (15a)</h3>
+      <p><strong>Getting Started, Models, and Vibe Coding (Ex 15.1–15.3)</strong><br>Set up a local or free/student coding agent, verify `/v1` model swapping and `num_ctx`, vibe-code `vibe-lab/`, and catch hidden edge cases with `node:test` and the three-strike reset rule.</p>
     </div>
     <a class="card-btn" href="chapter-1">Go to Chapter 1 &rarr;</a>
   </div>
 
   <div class="card">
     <div>
-      <h3>Chapter 2</h3>
-      <p><strong>Agents (Ex 15.3–15.8*)</strong><br>Build a hardened OpenAI-compatible TypeScript harness (<code>mini-agent/</code>) with <code>search_files</code>, bounded <code>read_file</code>, symlink sandboxing, mutation tools, <code>429</code> backoff, and telemetry, then audit &amp; repair <code>bloglist-legacy/</code> red-tests-first across backend, React UI, and E2E.</p>
+      <h3>Chapter 2 (15b)</h3>
+      <p><strong>Coding Agents Under the Hood (Ex 15.4–15.6)</strong><br>Build `mini-agent/` in TypeScript with workspace-confined read/search tools, safe unique-match `edit_file`, bounded `run_tests`, and `maxTurns`, then run it live to fix a failing test fixture.</p>
     </div>
     <a class="card-btn" href="chapter-2">Go to Chapter 2 &rarr;</a>
   </div>
 
   <div class="card">
     <div>
-      <h3>Chapter 3</h3>
-      <p><strong>Agentic Development (Ex 15.9–15.14*)</strong><br>Non-root Dev Containers, <code>AGENTS.md</code> + type-checked ESLint, reusable Verify Skills + GitHub Actions CI + <code>&lt;300</code> LOC guardrails PR, plain-Markdown specs &amp; Reading Lists vertical-slice PRs, and SHA-256 test-immutability evals.</p>
+      <h3>Chapter 3 (15c)</h3>
+      <p><strong>Taming Brownfield Code, Sandboxing, and Guardrails (Ex 15.7–15.10)</strong><br>Audit `bloglist-legacy/` and prove AI-slop bugs with red tests first, fix cross-layer contract drift, isolate agents in a non-root Dev Container, and enforce `AGENTS.md`, `recommendedTypeChecked` ESLint, Skills, and CI.</p>
     </div>
     <a class="card-btn" href="chapter-3">Go to Chapter 3 &rarr;</a>
   </div>
 
   <div class="card">
     <div>
-      <h3>Chapter 4</h3>
-      <p><strong>Developing for Agents (Ex 15.15–15.20*)</strong><br>Framework-free <code>BlogService</code> domain core &amp; optional safe JSON backup, MCP TypeScript SDK v2 (<code>stdio</code> &amp; Streamable HTTP), untrusted data envelopes &amp; deterministic capability policy gate, an agent-ergonomic <code>--json</code> CLI, and a head-to-head MCP vs. CLI benchmark.</p>
+      <h3>Chapter 4 (15d)</h3>
+      <p><strong>Spec-Driven and Multi-Agent Workflows (Ex 15.11–15.14)</strong><br>Author a plain-Markdown spec for Reading Lists, ship small `&lt;400` LOC vertical-slice PRs across fresh sessions, run a fresh-context `git worktree` review, and guard tests with SHA-256 immutability.</p>
     </div>
     <a class="card-btn" href="chapter-4">Go to Chapter 4 &rarr;</a>
+  </div>
+
+  <div class="card">
+    <div>
+      <h3>Chapter 5 (15e)</h3>
+      <p><strong>Developing for Agents: Domain Cores, MCP, and CLIs (Ex 15.15–15.18)</strong><br>Extract `BlogService`, build and test an MCP SDK v2 `stdio` server with indirect prompt-injection capability gates, build a `--json` CLI tested via `execFile`, and weigh CLI vs. MCP tradeoffs.</p>
+    </div>
+    <a class="card-btn" href="chapter-5">Go to Chapter 5 &rarr;</a>
   </div>
 </div>
 

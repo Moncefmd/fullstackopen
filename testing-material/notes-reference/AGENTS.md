@@ -7,7 +7,7 @@
 - Run tests: `npm test`
 
 ## Architecture & Conventions
-- Runtime: Node.js v26 LTS (or v24+) native TypeScript type-stripping (`"type": "module"`, `erasableSyntaxOnly: true`). Always include explicit `.ts` extensions on relative imports.
+- Runtime: Node.js 24 LTS (`>= 24.2`) native TypeScript type-stripping (`"type": "module"`, `erasableSyntaxOnly: true`). Always include explicit `.ts` extensions on relative imports.
 - Keep domain logic framework-free inside `src/notes-service.ts` so HTTP, MCP, and CLI adapters stay thin.
 - Validate all external inputs and JSON files with `zod` — never use `as` type assertions or `any`.
 - Never use `console.log()` in `src/mcp.ts` or `src/mcp-http.ts` (`stdout` is reserved for MCP JSON-RPC frames); use `console.error()` for diagnostics.
