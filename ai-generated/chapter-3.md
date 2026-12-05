@@ -43,9 +43,9 @@ Keep your first prompt strictly read-only. Ask the model to search the codebase,
 
 Inspect those five lines against the actual files before approving any edit. If the plan cites a nonexistent symbol or misses a database migration hazard, you catch it while the working tree is still clean.
 
-### Six AI-slop patterns that pass shallow green suites
+### Three agent-typical AI-slop patterns behind green suites
 
-When inheriting a brownfield Express, React, and SQLite application whose baseline tests already pass, look closely for six recurring failure modes. The examples below are **illustrative Express/SQLite patterns** showing what to watch for and how to fix each one.
+When inheriting a brownfield Express, React, and SQLite application whose baseline tests already pass, look closely for three recurring failure modes that unguided coding agents leave behind (real brownfield repos also accumulate generic web bugs like weak password hashing or N+1 queries, which you can note if you spot them, but these three are the ones that specifically fool shallow test suites):
 
 **1. Tautological or over-mocked tests.** A green suite proves nothing if backend tests only assert HTTP `200` or `204` without checking database state or authorization, or if frontend tests mock `fetch` globally with idealized objects that hide real API drift.
 
@@ -61,28 +61,11 @@ const row = db.prepare('SELECT id FROM items WHERE id = ?').get(1);
 assert.ok(row);
 ```
 
-**2. Weak password hashing and fallback secrets.** Hasty prototypes often hash passwords with a single fast SHA-256 pass and a static salt, or fall back to hardcoded string literals when `JWT_SECRET` is missing.
+**2. Silent security and atomicity shortcuts.** Hasty prototypes often fall back to hardcoded secret literals when `JWT_SECRET` is missing, or mutate multiple rows inside a `for` loop without a transaction, leaving the database half-updated if a later ID is missing or belongs to another user.
 
 ```typescript
-// BEFORE: fast static-salt hash and silent production secret fallback
-const hash = crypto.createHash('sha256').update(`static:${password}`).digest('hex');
+// BEFORE: silent production secret fallback and partial batch deletes
 const secret = process.env.JWT_SECRET || 'dev-secret';
-
-// AFTER: per-user random salt with scryptSync + timingSafeEqual, and fail-closed secret
-const salt = crypto.randomBytes(16).toString('hex');
-const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-const storedHash = `${salt}:${derived}`;
-
-const secret = process.env.JWT_SECRET ?? (process.env.NODE_ENV === 'test' ? 'test-secret' : '');
-if (!secret) throw new Error('JWT_SECRET must be set');
-```
-
-When verifying a login, split `storedHash` into `salt` and `expectedHex`, compute `crypto.scryptSync(password, salt, 64)`, and compare buffers with `crypto.timingSafeEqual`.
-
-**3. Non-atomic batch loops.** Mutating multiple rows inside a `for` loop without a transaction leaves the database half-updated if a later ID is missing or belongs to another user.
-
-```typescript
-// BEFORE: deletes earlier IDs even if a later ID fails ownership
 for (const id of ids) {
   const row = db.prepare('SELECT userId FROM items WHERE id = ?').get(id);
   if (row && row.userId === req.user!.id) {
@@ -90,7 +73,10 @@ for (const id of ids) {
   }
 }
 
-// AFTER: validate all rows and wrap mutations in an atomic transaction
+// AFTER: fail-closed secret and atomic transaction
+const secret = process.env.JWT_SECRET ?? (process.env.NODE_ENV === 'test' ? 'test-secret' : '');
+if (!secret) throw new Error('JWT_SECRET must be set');
+
 db.exec('BEGIN');
 try {
   for (const id of ids) {
@@ -106,37 +92,7 @@ try {
 }
 ```
 
-**4. N+1 queries, substring tag filters, and error swallowing.** Running a `COUNT(*)` query inside a loop turns 100 rows into 101 queries instead of a single `LEFT JOIN ... GROUP BY`. Using `LIKE '%react%'` accidentally matches `preact`, and wrapping `INSERT` in a broad `try { ... } catch { res.status(400)... }` masks real `500` database failures as `400` validation errors.
-
-```typescript
-// BEFORE: N+1 loop, substring LIKE, and swallowed 500s
-const rows = db.prepare("SELECT * FROM items WHERE tags LIKE ?").all(`%${tag}%`);
-for (const item of rows) {
-  item.commentCount = db.prepare('SELECT COUNT(*) AS c FROM comments WHERE itemId = ?').get(item.id).c;
-}
-
-// AFTER: single aggregate query + exact normalized tag filter
-const rows = db.prepare(`
-  SELECT i.*, COUNT(c.id) AS commentCount
-  FROM items i
-  LEFT JOIN comments c ON c.itemId = i.id
-  GROUP BY i.id
-`).all();
-```
-
-For user creation, inspect the SQLite error code (`SQLITE_CONSTRAINT_UNIQUE` or `'UNIQUE constraint failed'`) to return `409 Conflict` for duplicate usernames while letting unexpected database errors surface as `500`.
-
-**5. Unsafe HTML rendering (XSS).** Dropping `dangerouslySetInnerHTML` onto user-submitted comments executes or injects arbitrary markup instead of letting React escape text automatically.
-
-```tsx
-// BEFORE: raw HTML injection vector
-<div dangerouslySetInnerHTML={{ __html: comment.content }} />
-
-// AFTER: React escapes text nodes by default
-<div>{comment.content}</div>
-```
-
-**6. API and React UI contract drift.** When `GET` joins extra columns (`username`, `tags`) and `PUT` returns only a partial `SELECT`, updating React state with `items.map(x => x.id === updated.id ? updated : x)` silently drops UI fields until the user reloads the page. Casting responses with `as Item` hides that mismatch from `tsc --noEmit` completely.
+**3. API and React UI contract drift.** When `GET` joins extra columns (`username`, `tags`) and `PUT` returns only a partial `SELECT`, updating React state with `items.map(x => x.id === updated.id ? updated : x)` silently drops UI fields until the user reloads the page. Casting responses with `as Item` hides that mismatch from `tsc --noEmit` completely.
 
 ```typescript
 // BEFORE: partial PUT response + unsafe cast hides missing fields
@@ -153,24 +109,22 @@ setItems(items.map(x => (x.id === updated.id ? updated : x)));
 ### Exercise 15.7: Unspoiled Brownfield Audit & Red Regression Tests (`bloglist-legacy/`)
 
 1. Copy `testing-material/bloglist-legacy/` into `bloglist-legacy/` inside your submission repository, confirm `*.db` and `*.sqlite*` are in your root `.gitignore`, install dependencies (`npm install && npm --prefix frontend install && npx playwright install --with-deps chromium`), and verify that baseline `npm run typecheck`, `npm test`, and `npm run test:e2e` pass.
-2. Perform a strictly read-only audit of `bloglist-legacy/` (`src/`, `shared/`, `frontend/src/`), either manually or with a read-only agent session, to locate hidden defects across all six categories above: authentication/secrets, batch atomicity, query/N+1/error handling, XSS, API and UI contract drift, and tautological or over-mocked tests.
+2. Perform a strictly read-only audit of `bloglist-legacy/` (`src/`, `shared/`, `frontend/src/`), either manually or with a read-only agent session, to locate hidden defects across all three categories above: tautological or over-mocked tests, silent security/atomicity shortcuts, and API/React UI contract drift.
 3. Document every defect you find in `reports/15-7-slop-audit.md`, recording the file, symbol, root cause, severity, and why the baseline test suite missed it.
 4. Write failing regression tests first (**Red phase**) without modifying any production code yet:
-   - In backend `node:test` + Supertest tests under `src/`, add failing tests covering salted `scrypt` password hashing, atomic rollback plus `403`/`404` on batch deletion, exact case-insensitive tag matching (`react` vs. `preact`), constant query count on `GET /api/blogs` (no N+1 loop), and `409` vs. `500` error differentiation on user creation.
-   - In frontend Vitest + React Testing Library tests under `frontend/src/`, add a failing test proving untrusted HTML or script markup in a comment renders as escaped text rather than DOM elements.
-   - In Playwright E2E tests under `e2e/`, add a failing test catching the cross-layer UI regression (for example, liking a blog and verifying its tags and `Delete` button remain visible without reloading, or end-to-end comment escaping).
+   - In backend `node:test` + Supertest tests under `src/`, add failing tests proving that batch deletion rolls back atomically and returns `403`/`404` on unauthorized or missing IDs rather than silently succeeding.
+   - In Playwright E2E tests under `e2e/`, add a failing test catching the cross-layer UI regression (liking a blog and verifying its tags and `Delete` button remain visible without reloading).
 5. Run `npm test` and `npm run test:e2e`, confirm your new regression tests **fail** against the unpatched app, and commit this red-test state before fixing anything.
 
 ### Exercise 15.8: Plan-First Remediation & Cross-Layer Debugging
 
 Using your coding harness with a **5-line approved plan** before each slice, fix the defects you proved in Exercise `15.7` and inspect every line of `git diff`:
 
-1. Upgrade password hashing to per-user random salt `scryptSync` + `timingSafeEqual` (delete any stale `bloglist.db` on disk so seeded accounts regenerate cleanly). Remove any hardcoded `JWT_SECRET` fallback outside `NODE_ENV === 'test'`, install `cross-env` so `"test:backend": "cross-env NODE_ENV=test node --test \"src/**/*.test.ts\""` works across Windows, macOS, and Linux, and copy `.env.example` to `.env` for local development. Wrap batch deletion in `BEGIN` / `COMMIT` / `ROLLBACK` with strict `404`/`403` checks.
-2. Replace substring `LIKE` filtering with exact normalized tag matching, eliminate the N+1 comment-count query with `LEFT JOIN ... GROUP BY`, differentiate SQLite unique-constraint errors (`409`) from unexpected errors (`500`), remove `dangerouslySetInnerHTML`, and replace any tautological tests with real authorization and state assertions.
-3. Reproduce the `Like` UI regression live (`npm run dev:backend` + `npm run dev:frontend`) in the browser DevTools Network tab, compare `PUT /api/blogs/:id` against `shared/schemas.ts`, fix the backend response and tighten `BlogSchema` / `.parse()` validation so missing UI fields fail loudly, and verify your Playwright E2E test turns green.
+1. Remove any hardcoded `JWT_SECRET` fallback outside `NODE_ENV === 'test'`, install `cross-env` so `"test:backend": "cross-env NODE_ENV=test node --test \"src/**/*.test.ts\""` works across Windows, macOS, and Linux, and copy `.env.example` to `.env` for local development. Wrap batch deletion in `BEGIN` / `COMMIT` / `ROLLBACK` with strict `404`/`403` checks, and replace any tautological tests with real authorization and state assertions.
+2. Reproduce the `Like` UI regression live (`npm run dev:backend` + `npm run dev:frontend`) in the browser DevTools Network tab, compare `PUT /api/blogs/:id` against `shared/schemas.ts`, fix the backend response and tighten `BlogSchema` / `.parse()` validation so missing UI fields fail loudly, and verify your Playwright E2E test turns green.
 
    <!-- Screenshot: Chrome DevTools Network tab showing PUT /api/blogs/1 response missing tags and username fields -->
-4. Confirm `npm run typecheck`, `npm test`, and `npm run test:e2e` all pass without weakening any red-phase test assertions, then commit and push.
+3. Confirm `npm run typecheck`, `npm test`, and `npm run test:e2e` all pass without weakening any red-phase test assertions, then commit and push.
 
 > **NB:** `playwright.config.ts` sets `reuseExistingServer: !process.env.CI` on port `3003`. Always stop `npm run dev:backend` before running `npm run test:e2e`; otherwise Playwright reuses the dev server (which lacks `NODE_ENV=test` and `/api/testing/reset`), causing `404` failures in `beforeEach`.
 
@@ -193,25 +147,21 @@ Host Machine                               Docker Sandbox (user: node)
 └──────────────────────────────────┘       └──────────────────────────────────┘
 ```
 
-Three Dev Container details matter when sandboxing `bloglist-legacy/`:
-
-First, **install Playwright OS dependencies as `root`, then switch to `USER node`**. Running `npx playwright install --with-deps chromium` invokes `apt-get` and fails as `node`. In `.devcontainer/Dockerfile` starting from `node:24-bookworm`, install the Chromium OS dependencies as `root` (matching the Playwright version locked in `package-lock.json`, `RUN npx -y playwright@1.65.2 install-deps chromium`), switch to `USER node`, and run `npm install && npm --prefix frontend install && npx playwright install chromium` in `postCreateCommand`.
-
-Second, **mount the repository root so `.git/` works**. Because `.git/` lives at `fullstack-open-part15/.git` rather than inside `bloglist-legacy/`, set `workspaceMount` and `workspaceFolder` in `devcontainer.json` so Docker mounts the repo root while VS Code opens `bloglist-legacy/`:
+A minimal non-root `.devcontainer/devcontainer.json` for `bloglist-legacy/` looks like this:
 
 ```json
 {
   "name": "bloglist-legacy-sandbox",
-  "build": { "dockerfile": "Dockerfile" },
+  "image": "node:24-bookworm",
   "remoteUser": "node",
   "runArgs": ["--add-host=host.docker.internal:host-gateway"],
-  "workspaceMount": "source=${localWorkspaceFolder}/..,target=/workspaces/fullstack-open-part15,type=bind",
-  "workspaceFolder": "/workspaces/fullstack-open-part15/bloglist-legacy",
-  "postCreateCommand": "npm install && npm --prefix frontend install && npx playwright install chromium"
+  "postCreateCommand": "npm install && npm --prefix frontend install"
 }
 ```
 
-Third, **reach host Ollama via `host.docker.internal`**. Passing `--add-host=host.docker.internal:host-gateway` lets the container talk to Ollama at `http://host.docker.internal:11434/v1` without exposing your host filesystem. If you are on an 8 GB RAM laptop, prefer a free cloud model tier when running Docker and Playwright at the same time.
+Setting `"remoteUser": "node"` keeps the agent non-root inside the container, and `--add-host=host.docker.internal:host-gateway` lets it reach a local Ollama server at `http://host.docker.internal:11434/v1` without exposing your host filesystem. If you are on an 8 GB RAM laptop, prefer a free cloud model tier when running Docker and Playwright at the same time.
+
+> **NB (Playwright & `.git/` inside subfolders):** If you want to run Playwright inside the Dev Container as `node`, use a three-line `Dockerfile` (`FROM node:24-bookworm`, `RUN npx -y playwright@1.65.2 install-deps chromium`, `USER node`) so OS libraries install as `root`. Also, if `.git/` sits one level above `bloglist-legacy/`, set `"workspaceMount": "source=${localWorkspaceFolder}/..,target=/workspaces/fullstack-open-part15,type=bind"` and `"workspaceFolder": "/workspaces/fullstack-open-part15/bloglist-legacy"` so `git status` works inside the container.
 
 ---
 
@@ -376,7 +326,7 @@ jobs:
 ### Exercise 15.9: Non-Root Dev Container, `AGENTS.md` & Type-Checked ESLint
 
 1. Create a feature branch (`git switch -c feat/chapter-3-guardrails`).
-2. Add `bloglist-legacy/.devcontainer/Dockerfile` (`node:24-bookworm`, Playwright OS deps installed as `root`, then `USER node`) and `bloglist-legacy/.devcontainer/devcontainer.json` (`remoteUser: "node"`, `host.docker.internal`, and `workspaceMount`/`workspaceFolder` pointing to the repo root `.git/`). Reopen in the Dev Container (or verify via Docker) and confirm `whoami` prints `node`, `git status` works, and tests pass.
+2. Add `bloglist-legacy/.devcontainer/devcontainer.json` using `node:24-bookworm`, `"remoteUser": "node"`, and `"--add-host=host.docker.internal:host-gateway"` (plus the optional Dockerfile / `workspaceMount` settings from the `NB` above if running Playwright and Git inside the container). Reopen in the Dev Container (or verify via Docker) and confirm `whoami` prints `node` and tests pass.
 3. Create a concise `bloglist-legacy/AGENTS.md` (around 20 to 35 lines) covering Node 24 type-stripping (`.ts` imports, `erasableSyntaxOnly`), `npm run verify` and `npm run test:e2e`, key modules (`src/db.ts`, `shared/schemas.ts`, `src/utils/middleware.ts`), Zod validation, parameterized SQL, and the rule against weakening tests.
 4. Install `eslint`, `@eslint/js`, and `typescript-eslint` in `bloglist-legacy/`, add `eslint.config.mjs` (mirroring `notes-reference/eslint.config.mjs`, ignoring `node_modules/**`, `frontend/node_modules/**`, `frontend/dist/**`, `playwright-report/**`, `test-results/**`, `eslint.config.mjs`, and reserving `src/mcp*.ts` `no-console`), and add `"lint": "eslint ."` and `"verify": "npm run typecheck && npm run lint && npm test"` to `bloglist-legacy/package.json`.
 5. Run `npm run verify` and fix every type-checked lint violation cleanly (`void test(...)`, `void` wrappers for async React handlers, Zod `.parse()`/`.safeParse()` instead of unsafe `req.body` or `fetch` reads, and unused parameter fixes). Confirm exit code `0`.
@@ -392,8 +342,8 @@ jobs:
 
 ## Chapter Summary
 
-1. In Exercises `15.7` and `15.8`, you applied a read-only **Plan -> Approve -> Act** workflow to audit `bloglist-legacy/`, proved hidden AI-slop defects with failing `node:test`, Vitest, and Playwright tests before editing production code, and fixed security, atomicity, query, XSS, and cross-layer API/UI contract drift cleanly.
-2. In Exercise `15.9`, you isolated `bloglist-legacy/` inside a non-root Docker Dev Container (`USER node`) with Playwright OS dependencies and root `.git/` mounting, containing the blast radius from indirect prompt injection, bad commands, or slopsquatting.
+1. In Exercises `15.7` and `15.8`, you applied a read-only **Plan -> Approve -> Act** workflow to audit `bloglist-legacy/`, proved tautological tests, security/atomicity shortcuts, and cross-layer API/UI contract drift with failing regression tests before editing production code, and fixed them cleanly.
+2. In Exercise `15.9`, you isolated `bloglist-legacy/` inside a non-root Docker Dev Container (`USER node`), containing the blast radius from indirect prompt injection, bad commands, or slopsquatting.
 3. In Exercises `15.9` and `15.10`, you paired a concise `AGENTS.md` and on-demand `verify-pr` Skill with `recommendedTypeChecked` ESLint (`npm run verify`), a PR diff-budget template, and GitHub Actions CI covering both `mini-agent/` and `bloglist-legacy/`.
 
 ---

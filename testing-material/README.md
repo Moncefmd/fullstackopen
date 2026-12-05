@@ -21,7 +21,7 @@ Students work through **three progressive stages** inside their single Part 15 s
 | :--- | :--- | :--- |
 | **`vibe-lab/`** | Vibe-coded from scratch (Chapter 1) | Rapid conversational prototyping and edge-case auditing with `node:test` (Exercises `15.2`–`15.3`). |
 | **`mini-agent/`** | Built from scratch by you (Chapters 1–2) | Your minimal OpenAI-compatible TypeScript coding agent with read/search tools, basic workspace confinement, safe `edit_file`, and bounded `run_tests` (Exercises `15.1`, `15.4`–`15.6`). |
-| **`bloglist-legacy/`** | Copied from `testing-material/bloglist-legacy/` (`15.7`) | The evolved full-stack Bloglist app from Full Stack Open Parts 4–5 after two years of unguided "AI slop" — audited, repaired, and guarded with a non-root Dev Container, `AGENTS.md`, type-checked ESLint, Skills & CI in Chapter 3 (`15.7`–`15.10`), extended with spec-driven Reading Lists, fresh-context review & SHA-256 test immutability in Chapter 4 (`15.11`–`15.14`), and exposed via a framework-free `BlogService` domain core, MCP `stdio`, capability gates, and an agent-ergonomic `--json` CLI in Chapter 5 (`15.15`–`15.18`). |
+| **`bloglist-legacy/`** | Copied from `testing-material/bloglist-legacy/` (`15.7`) | The evolved full-stack Bloglist app from Full Stack Open Parts 4–5 after two years of unguided "AI slop" — audited, repaired, and guarded with a non-root Dev Container, `AGENTS.md`, type-checked ESLint, Skills & CI in Chapter 3 (`15.7`–`15.10`), extended with spec-driven Reading Lists, fresh-context review & Git-based test immutability in Chapter 4 (`15.11`–`15.14`), and exposed via a framework-free `BlogService` domain core, MCP `stdio`, least-privilege boundaries, and an agent-ergonomic `--json` CLI in Chapter 5 (`15.15`–`15.18`). |
 
 *(Plus `testing-material/notes-reference/`, which is strictly a read-only reference for the in-chapter Notes walkthrough examples — not a student project.)*
 
@@ -129,7 +129,7 @@ If you also want inline tab-autocomplete alongside chat:
 - `frontend/` — React 19 + Vite UI with Vitest + React Testing Library tests
 - `e2e/` — Playwright end-to-end browser tests (`bloglist.spec.ts`)
 
-Even though initial checks pass out of the box, the codebase has accumulated classic AI-slop defects and missing guardrails. You will audit, repair, and wrap it in a Dev Container, `AGENTS.md`, ESLint, Skills, and CI in Chapter 3, ship spec-driven Reading Lists with fresh-context review and SHA-256 test immutability in Chapter 4, and extract a `BlogService` domain core exposed via MCP `stdio`, capability security, and an agent-ergonomic `--json` CLI in Chapter 5.
+Even though initial checks pass out of the box, the codebase has accumulated classic AI-slop defects and missing guardrails. You will audit, repair, and wrap it in a Dev Container, `AGENTS.md`, ESLint, Skills, and CI in Chapter 3, ship spec-driven Reading Lists with fresh-context review and Git-based test immutability in Chapter 4, and extract a `BlogService` domain core exposed via MCP `stdio`, least-privilege boundaries, and an agent-ergonomic `--json` CLI in Chapter 5.
 
 **How to set up and run the baseline:**
 

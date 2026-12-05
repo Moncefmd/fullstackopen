@@ -140,73 +140,7 @@ When that happens, the model starts ignoring instructions or emitting broken too
 
 Always set Cline's **Context Window** to at least `16384` (`32768` if you have 16 GB+ RAM) when using `ministral-3:8b`, and watch `usage.prompt_tokens` in your own scripts to see how fast prompts grow.
 
-### Native TypeScript in Node 24 (and the `multiplier.ts` surprise)
-
-In earlier parts of the course we used Node 22 and needed `ts-node` or a build step to run TypeScript. **Part 15 upgrades to Node.js 24 LTS (`>= 24.2`)**, which runs `.ts` files directly with `node` and supports `import.meta.main`.
-
-That convenience hides a catch. Let's try it out with the `multiplicator` example from [Part 9b](https://fullstackopen.com/en/part9/first_steps_with_type_script), written in a file called `multiplier.ts` with a deliberate type bug:
-
-```typescript
-// multiplier.ts
-const multiplicator = (a: number, b: number, printText: string) => {
-  console.log(printText, a * b);
-};
-
-multiplicator('how about a string?', 4, 'Multiplied a string and 4, the result is:');
-```
-
-Let's run it with `node multiplier.ts`:
-
-<!-- Screenshot: terminal showing node multiplier.ts printing NaN with exit code 0, followed by npx tsc --noEmit catching TS2345 -->
-
-```text
-$ node multiplier.ts
-Multiplied a string and 4, the result is: NaN
-$ echo $?
-0
-```
-
-Wait, why did that run and exit with `0`? Because Node 24 performs **type-stripping**, not **type-checking**. It erases `: number` and `: string` as whitespace and executes the remaining JavaScript as if nothing were wrong.
-
-Now let's run the TypeScript compiler on the same file:
-
-```text
-$ npx tsc --noEmit
-multiplier.ts:5:15 - error TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.
-
-5 multiplicator('how about a string?', 4, 'Multiplied a string and 4, the result is:');
-                ~~~~~~~~~~~~~~~~~~~~~
-```
-
-`tsc --noEmit` catches the bug immediately. There is one more catch with type-stripping: TypeScript features that generate runtime JavaScript code (such as `enum`, runtime `namespace`, and constructor parameter properties) cannot simply be erased as whitespace. For example, if you write a tiny `enum` in `operation.ts`:
-
-```typescript
-enum Operation {
-  Multiply,
-  Add,
-}
-console.log(Operation.Multiply);
-```
-
-Running `node operation.ts` crashes right away with `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` because TypeScript `enum` needs runtime code generation. Switching to a union type like `type Operation = 'multiply' | 'add'` (just like in Part 9b) keeps everything erasable.
-
-To keep `node` and `tsc` in sync, we enable `"erasableSyntaxOnly": true` in `tsconfig.json`. That way `tsc --noEmit` immediately flags any syntax that Node 24 cannot strip:
-
-```json
-{
-  "compilerOptions": {
-    "target": "ES2024",
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "strict": true,
-    "noEmit": true,
-    "allowImportingTsExtensions": true,
-    "erasableSyntaxOnly": true,
-    "skipLibCheck": true
-  },
-  "include": ["src/**/*.ts"]
-}
-```
+> **NB (Node.js 24 LTS & TypeScript):** Part 15 uses **Node.js 24 LTS (`>= 24.2`)**, which runs `.ts` files directly and supports `import.meta.main`. Remember that `node` only *strips* type annotations rather than checking them, so always run `npx tsc --noEmit` to catch type errors, use explicit `.ts` extensions on relative imports, and keep `"erasableSyntaxOnly": true` in `tsconfig.json`.
 
 ---
 
@@ -220,7 +154,23 @@ Let's set up your Part 15 repository, get a coding agent running, and verify in 
    - `"check-llm": "node --env-file-if-exists=.env src/check-llm.ts"`
    - `"typecheck": "tsc --noEmit"`
    - `"test": "node --test \"src/**/*.test.ts\""`
-   Add `mini-agent/tsconfig.json` using the Node 24 configuration above and run `npm --prefix mini-agent install`.
+   Add `mini-agent/tsconfig.json` and run `npm --prefix mini-agent install`:
+
+   ```json
+   {
+     "compilerOptions": {
+       "target": "ES2024",
+       "module": "NodeNext",
+       "moduleResolution": "NodeNext",
+       "strict": true,
+       "noEmit": true,
+       "allowImportingTsExtensions": true,
+       "erasableSyntaxOnly": true,
+       "skipLibCheck": true
+     },
+     "include": ["src/**/*.ts"]
+   }
+   ```
 4. Create `mini-agent/src/check-llm.ts` using Node's built-in `fetch`, configured purely via `LLM_BASE_URL`, `LLM_API_KEY` (defaulting to `'ollama'` for local Ollama), and `LLM_MODEL`. The script should:
    - Strip any trailing slash from `LLM_BASE_URL` and call `GET ${baseUrl}/models` (with `Authorization: Bearer ${apiKey}`), printing the model count and whether `LLM_MODEL` appears in the list.
    - Call `POST ${baseUrl}/chat/completions` with a short user prompt, printing the reply and the returned `usage` (`prompt_tokens`, `completion_tokens`, `total_tokens`). Handle missing or `null` `usage` gracefully, and exit non-zero on HTTP or network errors without ever logging `LLM_API_KEY`.

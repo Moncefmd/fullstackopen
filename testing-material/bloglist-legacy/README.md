@@ -4,8 +4,8 @@ A brownfield **Full-Stack TypeScript** application (Express 5 + `node:sqlite` ba
 
 This is the **single continuous application project** you work on across Part 15 (Chapters 3–5):
 - **Chapter 3:** Audit the codebase, prove defects with failing regression tests, repair them cleanly, and lock down the repo with a non-root Dev Container, `AGENTS.md`, type-checked ESLint, a reusable `verify-pr` Skill, and GitHub Actions CI.
-- **Chapter 4:** Write a plain-Markdown spec, deliver full-stack Reading Lists as vertical-slice PRs, and run a fresh-context review plus SHA-256 test-immutability guard.
-- **Chapter 5:** Extract a framework-free `BlogService`, expose Bloglist via MCP `stdio` (with indirect prompt-injection capability gates) and an agent-ergonomic `--json` CLI tested with `execFile`.
+- **Chapter 4:** Write a plain-Markdown spec, deliver full-stack Reading Lists as vertical-slice PRs, and run a fresh-context review plus Git-based test-immutability check.
+- **Chapter 5:** Extract a framework-free `BlogService`, expose Bloglist via MCP `stdio` (with indirect prompt-injection defenses) and an agent-ergonomic `--json` CLI tested with `execFile`.
 
 ## Project Structure
 

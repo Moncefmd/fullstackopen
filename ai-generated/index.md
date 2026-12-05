@@ -14,7 +14,7 @@ Across five focused chapters, you will work through **three progressive stages**
 | :--- | :--- | :--- |
 | **`vibe-lab/`** | Vibe-coded from scratch (Chapter 1) | **Getting Started & Vibing (`15.1`–`15.3`):** Configure your local or free/student coding agent, verify `/v1` model swapping, vibe-code a micro-app, and uncover edge-case bugs with `node:test`. |
 | **`mini-agent/`** | Built from scratch by you (Chapters 1–2) | **Under the Hood (`15.1`, `15.4`–`15.6`):** Build a minimal TypeScript coding agent with workspace-confined `search_files` / `read_file`, safe `edit_file`, bounded `run_tests`, and `maxTurns`, then run it live to fix a failing test fixture. |
-| **`bloglist-legacy/`** | Copied from `testing-material/bloglist-legacy/` (`15.7`) | **Taming Brownfield Code & Developing For Agents (Chapters 3–5):** Audit and repair AI-slop defects (`15.7`–`15.8`), sandbox with Dev Containers, `AGENTS.md`, ESLint & CI (`15.9`–`15.10`), ship spec-driven Reading Lists with fresh-context review & SHA-256 test immutability (`15.11`–`15.14`), and expose `BlogService` via MCP `stdio`, capability gates, and a `--json` CLI (`15.15`–`15.18`). |
+| **`bloglist-legacy/`** | Copied from `testing-material/bloglist-legacy/` (`15.7`) | **Taming Brownfield Code & Developing For Agents (Chapters 3–5):** Audit and repair AI-slop defects (`15.7`–`15.8`), sandbox with Dev Containers, `AGENTS.md`, ESLint & CI (`15.9`–`15.10`), ship spec-driven Reading Lists with fresh-context review & Git-based test immutability (`15.11`–`15.14`), and expose `BlogService` via MCP `stdio`, least-privilege boundaries, and a `--json` CLI (`15.15`–`15.18`). |
 
 > **Note on the prose reference app:** [`testing-material/notes-reference/`](../testing-material/notes-reference/README.md) contains the final, runnable state of the lightweight **Notes** walkthrough app (`AGENTS.md`, plain-Markdown spec, Skill, type-checked ESLint, symlink-safe Zod persistence, MCP `stdio` + Streamable HTTP, and `--json` CLI) used for teaching examples. It is a read-only reference—your own exercises live inside `vibe-lab/`, `mini-agent/`, and `bloglist-legacy/`.
 
@@ -49,14 +49,13 @@ fullstack-open-part15/
 │   ├── AGENTS.md                   # Ex 15.9 (concise repo conventions & verification rules)
 │   ├── eslint.config.mjs           # Ex 15.9 (type-checked ESLint incl. no-console for MCP)
 │   ├── specs/                      # Ex 15.11 (plain-Markdown spec for Reading Lists)
-│   ├── scripts/                    # Ex 15.14 (SHA-256 test-immutability check)
 │   ├── shared/
 │   │   └── schemas.ts              # Shared Zod schemas & inferred TypeScript types
 │   ├── src/
 │   │   ├── db.ts                   # Ex 15.8, 15.12 (SQLite schema & reading_lists)
 │   │   ├── services/               # Ex 15.15 (framework-free BlogService core)
 │   │   ├── routes/                 # Ex 15.8, 15.12, 15.15 (blogs, readinglists)
-│   │   ├── utils/                  # Ex 15.8, 15.17 (middleware, comments-reader & policy gate)
+│   │   ├── utils/                  # Ex 15.8, 15.17 (middleware, comments-reader & untrusted envelopes)
 │   │   ├── mcp.ts                  # Ex 15.16–15.17 (MCP SDK v2 stdio server)
 │   │   ├── cli.ts                  # Ex 15.18 (agent-ergonomic --json CLI with --dry-run)
 │   │   └── cli.test.ts             # Ex 15.18 (execFile subprocess contract tests)
@@ -89,10 +88,10 @@ fullstack-open-part15/
 | **Ch 4 (`15d`)** | `15.11` | Plain-Markdown Spec for Full-Stack Reading Lists | `bloglist-legacy/specs/reading-lists.md` |
 | **Ch 4 (`15d`)** | `15.12` | Reading Lists — Backend Vertical Slice PR | `bloglist-legacy/` |
 | **Ch 4 (`15d`)** | `15.13` | Reading Lists — Frontend & Playwright E2E Vertical Slice PR | `bloglist-legacy/` |
-| **Ch 4 (`15d`)** | `15.14` | Fresh-Context Review & SHA-256 Test-Immutability Guard | `bloglist-legacy/scripts/`, `reports/15-14-fresh-review.md` |
+| **Ch 4 (`15d`)** | `15.14` | Fresh-Context Review & Git-Based Test-Immutability Guard | `bloglist-legacy/package.json`, `reports/15-14-fresh-review.md` |
 | **Ch 5 (`15e`)** | `15.15` | Extracting a Framework-Free `BlogService` Domain Core | `bloglist-legacy/src/services/` |
 | **Ch 5 (`15e`)** | `15.16` | Bloglist `stdio` MCP SDK v2 Server | `bloglist-legacy/src/mcp.ts`, `mcp.test.ts` |
-| **Ch 5 (`15e`)** | `15.17` | Untrusted Data Envelopes & Deterministic Capability Gate | `bloglist-legacy/src/utils/comments-reader.ts`, `mcp.ts` |
+| **Ch 5 (`15e`)** | `15.17` | Untrusted Data Envelopes & Least-Privilege Boundaries | `bloglist-legacy/src/utils/comments-reader.ts`, `mcp.ts` |
 | **Ch 5 (`15e`)** | `15.18` | Agent-Ergonomic `--json` CLI, `execFile` Tests & Tradeoff Note | `bloglist-legacy/src/cli.ts`, `cli.test.ts`, `README.md` |
 
 ## Chapters
@@ -178,7 +177,7 @@ fullstack-open-part15/
   <div class="card">
     <div>
       <h3>Chapter 4 (15d)</h3>
-      <p><strong>Spec-Driven and Multi-Agent Workflows (Ex 15.11–15.14)</strong><br>Author a plain-Markdown spec for Reading Lists, ship small `&lt;400` LOC vertical-slice PRs across fresh sessions, run a fresh-context `git worktree` review, and guard tests with SHA-256 immutability.</p>
+      <p><strong>Spec-Driven and Multi-Agent Workflows (Ex 15.11–15.14)</strong><br>Author a plain-Markdown spec for Reading Lists, ship small `&lt;400` LOC vertical-slice PRs across fresh sessions, run a fresh-context `git worktree` review, and guard tests with Git-based immutability checks.</p>
     </div>
     <a class="card-btn" href="chapter-4">Go to Chapter 4 &rarr;</a>
   </div>
@@ -186,7 +185,7 @@ fullstack-open-part15/
   <div class="card">
     <div>
       <h3>Chapter 5 (15e)</h3>
-      <p><strong>Developing for Agents: Domain Cores, MCP, and CLIs (Ex 15.15–15.18)</strong><br>Extract `BlogService`, build and test an MCP SDK v2 `stdio` server with indirect prompt-injection capability gates, build a `--json` CLI tested via `execFile`, and weigh CLI vs. MCP tradeoffs.</p>
+      <p><strong>Developing for Agents: Domain Cores, MCP, and CLIs (Ex 15.15–15.18)</strong><br>Extract `BlogService`, build and test an MCP SDK v2 `stdio` server with indirect prompt-injection defenses, build a `--json` CLI tested via `execFile`, and weigh CLI vs. MCP tradeoffs.</p>
     </div>
     <a class="card-btn" href="chapter-5">Go to Chapter 5 &rarr;</a>
   </div>

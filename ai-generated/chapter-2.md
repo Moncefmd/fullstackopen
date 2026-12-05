@@ -181,14 +181,10 @@ Changing a single token near the start of the prompt invalidates the entire pref
 
 Before we let an LLM touch our disk in `mini-agent/src/tools.ts`, we need three guardrails for our read-only tools.
 
-The first guardrail is **workspace confinement** via `resolveWorkspacePath(workspaceRoot, targetPath, { allowRoot = false } = {})`. Never capture `process.cwd()` at module load time, because tests and multi-project runs pass different `workspaceRoot` paths. Instead, resolve `path.resolve(workspaceRoot, targetPath)` and compute `const rel = path.relative(workspaceRoot, resolved)`:
+The first guardrail is **workspace confinement** via `resolveWorkspacePath(workspaceRoot, targetPath)`. Never capture `process.cwd()` at module load time, because tests and multi-project runs pass different `workspaceRoot` paths. Instead, resolve `path.resolve(workspaceRoot, targetPath)` and compute `const rel = path.relative(workspaceRoot, resolved)`:
 
 ```typescript
-export function resolveWorkspacePath(
-  workspaceRoot: string,
-  targetPath: string,
-  { allowRoot = false } = {},
-): string {
+export function resolveWorkspacePath(workspaceRoot: string, targetPath: string): string {
   const root = path.resolve(workspaceRoot);
   const resolved = path.resolve(root, targetPath);
   const rel = path.relative(root, resolved);
@@ -196,14 +192,11 @@ export function resolveWorkspacePath(
   if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
     throw new Error(`Path escapes workspace: ${targetPath}`);
   }
-  if (!allowRoot && rel === '') {
-    throw new Error('Target path must point to a file inside the workspace');
-  }
   return resolved;
 }
 ```
 
-Look at what those two checks catch. Asking for `../../.env` or `/etc/passwd` produces a `rel` starting with `..` (or an absolute path on another Windows drive), so it throws immediately. Asking `read_file` for `'.'` produces `rel === ''`, which throws unless `{ allowRoot: true }` is passed, preventing `readFileSync` from trying to read a directory while still letting `search_files('.', ...)` scan from the workspace root. *(We will harden path resolution against symlinks in Chapter 5.)*
+Asking for `../../.env` or `/etc/passwd` produces a `rel` starting with `..` (or an absolute path on another Windows drive), so it throws immediately before any file read or edit happens. *(We will harden path resolution against symlinks in Chapter 5.)*
 
 The second guardrail is **scoped `search_files(pattern, path?)`**. Recursively walk the directory (skipping `node_modules`, `.git`, and `dist`) and match lines using plain substring search (`line.includes(pattern)`) rather than `new RegExp(pattern)`. That way, if the model searches for `arr[0]` or `user.name`, special regex characters never throw a `SyntaxError`. Format matches as `relativePath:lineNumber: trimmedLine` and cap the list (for example at 100 matches).
 
@@ -272,9 +265,9 @@ Build the modular read-only toolset and agent loop inside `mini-agent/`:
 
 1. Create `mini-agent/src/tools.ts` implementing and exporting:
    - `MAX_TOOL_OUTPUT_CHARS = 12_000` and `truncateOutput(text, maxChars?)`.
-   - `resolveWorkspacePath(workspaceRoot, targetPath, { allowRoot?: boolean })` (defaulting `allowRoot` to `false`), accepting `workspaceRoot` explicitly, rejecting `..` traversal and outside absolute paths, and rejecting `rel === ''` unless `allowRoot` is `true`.
-   - `search_files(pattern, path?)` passing `{ allowRoot: true }` to `resolveWorkspacePath`, recursively scanning non-ignored files (`node_modules`, `.git`, `dist` skipped), and returning bounded `file:line: text` matches via `truncateOutput`.
-   - Line-bounded `read_file(path, startLine?, endLine?)` (using the default `allowRoot: false` so `''` and `'.'` are rejected) returning 1-indexed numbered lines truncated at `MAX_TOOL_OUTPUT_CHARS`.
+   - `resolveWorkspacePath(workspaceRoot, targetPath)`, accepting `workspaceRoot` explicitly and rejecting `..` traversal and outside absolute paths.
+   - `search_files(pattern, path?)` using `resolveWorkspacePath`, recursively scanning non-ignored files (`node_modules`, `.git`, `dist` skipped), and returning bounded `file:line: text` matches via `truncateOutput`.
+   - Line-bounded `read_file(path, startLine?, endLine?)` returning 1-indexed numbered lines truncated at `MAX_TOOL_OUTPUT_CHARS`.
    - `toolDefinitions` and `executeTool(workspaceRoot, name, rawArgs)` with `try/catch` around `JSON.parse` and explicit `switch (name)` dispatch.
 2. Create `mini-agent/src/agent.ts` exporting `runAgentTask(options)` (accepting `workspaceDir`, `prompt`, and optional `baseUrl`, `apiKey`, `model`, `maxTurns`, returning `{ finalText, turns }`), normalizing pushed assistant messages and wrapping `executeTool` in `try/catch`. Guard the CLI entrypoint with `if (import.meta.main)` (supported in Node.js `>= 24.2`) so tests can import `runAgentTask` without triggering CLI execution.
 3. Run `npm --prefix mini-agent run typecheck`, then run your read-only CLI against `mini-agent/src/` and ask it to locate and summarize `resolveWorkspacePath`. Commit and push.
@@ -299,25 +292,7 @@ That silently deletes working code while still passing `tsc --noEmit` if the del
 Instead, we give `mini-agent/` one small, targeted **`edit_file(path, target, replacement)`** tool that replaces an exact snippet:
 
 1. **Confine the path** through `resolveWorkspacePath(workspaceRoot, targetPath)`.
-2. **Require a non-empty, unique match.** Reject empty `target` strings, then count how many times `target` appears in the file. If there are 0 matches, return `"Error: target not found; re-read the file first"` without touching disk so the model stops guessing stale lines. If there are 2 or more matches, return `"Error: target matched multiple locations; include more surrounding context"` so it never edits the wrong `return null;`. Only when there is exactly 1 match do we apply the replacement and write the file back.
-
-There is one subtle JavaScript trap when applying that single replacement. Suppose `math.ts` contains `return a + b;` and the model wants to replace it with a line containing `'$&'` (for example, a regex replacement helper or a literal test string). Watch what `String.prototype.replace` does if you pass `replacement` as a raw string:
-
-```typescript
-const content = 'export const add = (a: number, b: number) => a + b;';
-const target = 'a + b';
-const replacement = "format('$&')";
-
-// BUG: JavaScript treats $& as "insert the matched target"
-content.replace(target, replacement);
-// -> "export const add = (a: number, b: number) => format('a + b');"
-
-// FIX: Callback replacer inserts the literal string
-content.replace(target, () => replacement);
-// -> "export const add = (a: number, b: number) => format('$&');"
-```
-
-In JavaScript, `'$&'`, `'$$'`, and `'$1'` are special replacement patterns when the second argument to `.replace()` is a string. Passing `() => replacement` disables pattern interpolation completely.
+2. **Require a non-empty, unique match.** Reject empty `target` strings, then count how many times `target` appears in the file. If there are 0 matches, return `"Error: target not found; re-read the file first"` without touching disk so the model stops guessing stale lines. If there are 2 or more matches, return `"Error: target matched multiple locations; include more surrounding context"` so it never edits the wrong `return null;`. Only when there is exactly 1 match do we apply `content.replace(target, () => replacement)` and write the file back.
 
 ### Closing the loop with bounded `run_tests` and `maxTurns`
 
@@ -360,9 +335,9 @@ Add `edit_file` and `run_tests` to `mini-agent/` and verify your tools and turn 
    - `run_tests`: execute `node --test` inside `workspaceRoot` using `execFileSync` (never `exec` with shell interpolation) with a `15_000` ms timeout, returning exit status plus combined `stdout` and `stderr` passed through `truncateOutput`.
 2. In `mini-agent/src/agent.ts`, ensure `runAgentTask` enforces `maxTurns` and accepts an optional `fetch` implementation (defaulting to global `fetch`) so unit tests can mock `/v1/chat/completions` offline.
 3. Create `mini-agent/src/agent.test.ts` using `node:test` and `node:assert/strict` proving:
-   - `resolveWorkspacePath` rejects `..` traversal, outside absolute paths, and `''` / `'.'` by default, while allowing `'.'` when `{ allowRoot: true }` is passed.
+   - `resolveWorkspacePath` rejects `..` traversal and outside absolute paths.
    - `search_files` skips `node_modules` and `.git` and finds matching lines; `read_file` returns numbered line slices and truncates past `12_000` characters.
-   - `edit_file` leaves files untouched when `target` is missing or matches multiple times, and replaces uniquely even when `replacement` contains `'$&'`.
+   - `edit_file` leaves files untouched when `target` is missing or matches multiple times, and applies unique replacements cleanly.
    - `runAgentTask` recovers gracefully when a tool throws (returning `"Error: ..."` as the tool message rather than crashing) and stops cleanly when `maxTurns` is exceeded.
 4. Run `npm --prefix mini-agent run typecheck` and `npm --prefix mini-agent test` and confirm all checks pass. Commit and push.
 
@@ -381,7 +356,7 @@ Watch your own agent close the **search, read, edit, test, verify** loop against
 ## Chapter Summary
 
 1. Because the LLM is stateless, your harness owns `messages`, normalizes assistant `tool_calls` replies, echoes each `tool_call_id`, catches tool errors so the model can recover, and keeps system prompts and tool schemas static to preserve prefix caching.
-2. In Exercises `15.4` and `15.5`, you built `mini-agent/src/tools.ts` and `mini-agent/src/agent.ts` with workspace-confined `resolveWorkspacePath`, substring-based `search_files`, line-bounded `read_file` with `12_000`-character truncation, unique-match `edit_file` (`() => replacement` for `$&` safety), and full `node:test` coverage in `mini-agent/src/agent.test.ts`.
+2. In Exercises `15.4` and `15.5`, you built `mini-agent/src/tools.ts` and `mini-agent/src/agent.ts` with workspace-confined `resolveWorkspacePath`, substring-based `search_files`, line-bounded `read_file` with `12_000`-character truncation, unique-match `edit_file`, and full `node:test` coverage in `mini-agent/src/agent.test.ts`.
 3. In Exercises `15.5` and `15.6`, you closed the self-verification loop with a bounded `run_tests` tool (`execFileSync`) and `maxTurns` guard, then ran `mini-agent` live against `mini-agent/fixtures/buggy-math/` and recorded the trace in `reports/15-6-mini-agent-loop.md`.
 
 ---

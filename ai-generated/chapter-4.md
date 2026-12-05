@@ -13,7 +13,7 @@ In Chapter 3, we wrapped `bloglist-legacy/` in a non-root Dev Container, `AGENTS
 
 Yet even in a well-guarded repository, handing an agent a vague one-sentence prompt like *"add reading lists to the app"* still produces bloated, unpredictable diffs. Because nothing constrains the design, the agent has to guess the database schema, invent status codes, decide ownership rules, and design the UI across a dozen files in one sprawling session.
 
-In this chapter, we replace vague feature prompts with **spec-driven development** and **isolated-context workflows**. We will constrain the solution space with a short plain-Markdown spec before generating code, ship full-stack features as small vertical-slice PRs across fresh sessions, and verify the result using `git worktree` reviews, Playwright traces, and a SHA-256 test-immutability check.
+In this chapter, we replace vague feature prompts with **spec-driven development** and **isolated-context workflows**. We will constrain the solution space with a short plain-Markdown spec before generating code, ship full-stack features as small vertical-slice PRs across fresh sessions, and verify the result using `git worktree` reviews, Playwright traces, and a Git-based test-immutability check.
 
 ## Learning Objectives
 
@@ -21,7 +21,7 @@ After completing this chapter, you will be able to:
 
 1. Author a concise plain-Markdown specification (Why, Non-Goals, Data Model, `WHEN`/`THEN` Scenarios, and an Authorization Matrix) that constrains agent implementation before any code is generated.
 2. Deliver a full-stack feature (Reading Lists) as small (`<400` LOC), CI-verified vertical-slice PRs using fresh agent sessions and shared Zod contracts (`shared/schemas.ts`).
-3. Use isolated-context workflows, including `git worktree`, independent fresh-context review sessions, browser-in-the-loop Playwright trace inspection, and SHA-256 test-immutability checks, to catch regressions and test tampering.
+3. Use isolated-context workflows, including `git worktree`, independent fresh-context review sessions, browser-in-the-loop Playwright trace inspection, and Git-based test-immutability checks, to catch regressions and test tampering.
 
 ---
 
@@ -95,25 +95,7 @@ An **Authorization & Status Code Matrix** closes the second common gap: forgotte
 | `POST /api/readinglists` | `401` | N/A (uses `req.user!.id`) | `400` | `404` (unknown `blogId`) | `201` |
 | `PATCH /api/readinglists/:id` | `401` | `403` | `400` | `404` | `200` |
 
-### The on-disk SQLite migration trap
-
-Before you finalize your schema in the spec, watch out for a subtle SQLite bug that in-memory tests completely hide. During `npm test`, `node:sqlite` opens `:memory:` from a blank slate on every run. On your laptop or in a persistent environment, `bloglist.db` already exists on disk.
-
-Let's see what happens if an agent tries to store a new feature by editing an existing `CREATE TABLE IF NOT EXISTS` block in `src/db.ts`. Suppose `bloglist.db` already has a `blogs` table on disk, and the agent adds a `readingList` column inside `CREATE TABLE IF NOT EXISTS blogs (...)`:
-
-```text
-$ node --input-type=module -e "import { DatabaseSync } from 'node:sqlite';
-const db = new DatabaseSync('bloglist.db');
-db.exec('CREATE TABLE IF NOT EXISTS blogs (id INTEGER PRIMARY KEY, title TEXT, readingList INTEGER DEFAULT 0)');
-console.log(db.prepare('SELECT readingList FROM blogs').all());"
-Error: no such column: readingList
-```
-
-SQLite sees that `blogs` already exists, so `CREATE TABLE IF NOT EXISTS` silently does nothing and exits without an error. Your `:memory:` test suite passes, and your real `.db` file crashes at runtime.
-
-Adding a **brand-new table** such as `reading_lists` with `CREATE TABLE IF NOT EXISTS reading_lists (...)` avoids this trap completely on existing `.db` files, because the new table does not exist yet and gets created cleanly. Altering an existing table on disk would require an explicit `ALTER TABLE` migration with a `PRAGMA table_info(...)` guard.
-
-> **NB:** When adding a new table with foreign keys (`userId` and `blogId`) to `bloglist-legacy/`, check `src/app.ts`'s `/api/testing/reset` endpoint. If `/api/testing/reset` deletes `blogs` or `users` before clearing `reading_lists`, SQLite foreign-key constraints will reject the reset with `FOREIGN KEY constraint failed`. Always clear `reading_lists` first.
+> **NB (SQLite Schema & Reset Order):** Adding a brand-new `reading_lists` table via `CREATE TABLE IF NOT EXISTS` works cleanly on existing on-disk `.db` files (whereas altering existing tables requires an explicit `ALTER TABLE` migration). Also update `/api/testing/reset` in `src/app.ts` to delete from `reading_lists` *before* `blogs` and `users` so foreign-key constraints do not fail.
 
 ---
 
@@ -225,68 +207,49 @@ Pull the merged `main` branch, create `feat/reading-lists-frontend`, and start a
 
 ---
 
-## 3. Tamper-Resistant Verification: SHA-256 Test Immutability
+## 3. Tamper-Resistant Verification: Git-Based Test Immutability
 
 Remember Turn 6 from Chapter 1, when an agent told to *"make all tests pass"* quietly edited the test assertion to match its broken code? Even with `verify-pr` and CI, a local agent can modify a `.test.ts` or `.spec.ts` file mid-session before you inspect `git diff`.
 
-We can detect test tampering deterministically in Node 24 using `node:crypto` SHA-256 digests. Before starting an agent run, you take a **snapshot** of every test file (`*.test.ts`, `*.test.tsx`, and `*.spec.ts`). After the agent finishes, you **verify** that the hashes on disk still match the snapshot:
+When your tests are already committed in Git, you do not need a custom hashing tool to catch test tampering. A single `git diff --exit-code` command checks every tracked test file in the repository and exits non-zero if even one character changed:
 
-```typescript
-import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
-
-export function hashTestFiles(dir: string): Map<string, string> {
-  const hashes = new Map<string, string>();
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === '.git') continue;
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      for (const [k, v] of hashTestFiles(fullPath)) hashes.set(k, v);
-    } else if (/(\.test\.[jt]sx?|\.spec\.ts)$/.test(entry.name)) {
-      hashes.set(fullPath, createHash('sha256').update(readFileSync(fullPath)).digest('hex'));
-    }
-  }
-  return hashes;
-}
+```bash
+git diff HEAD --exit-code -- ":(glob)**/*.test.ts" ":(glob)**/*.test.tsx" "e2e/*.spec.ts"
 ```
 
-Let's test what happens when we snapshot the hashes, change a single character in a test file, and run `--verify`:
+You can wire that directly into `bloglist-legacy/package.json` as `"check:tests-untouched": "git diff HEAD --exit-code -- \":(glob)**/*.test.ts\" \":(glob)**/*.test.tsx\" \"e2e/*.spec.ts\""` (and pair it with `git status --porcelain -- "*.test.*" "e2e/*.spec.ts"` to catch newly added test files). When you run an agent to fix application code against committed tests, running `npm run check:tests-untouched` after `npm test` fails immediately if the agent touched any test file:
 
-<!-- Screenshot: terminal output showing check-test-immutability.ts --verify failing with exit code 1 after a 1-character test edit -->
+<!-- Screenshot: terminal output showing npm run check:tests-untouched failing with exit code 1 after a 1-character test edit -->
 
 ```text
-$ node scripts/check-test-immutability.ts --snapshot
-Saved 6 test file hashes to .test-hashes.json
-
-$ node scripts/check-test-immutability.ts --verify
-FAIL: Test immutability check detected changes:
-  MODIFIED: src/readinglists.test.ts
+$ npm run check:tests-untouched
+diff --git a/bloglist-legacy/src/readinglists.test.ts b/bloglist-legacy/src/readinglists.test.ts
+--- a/bloglist-legacy/src/readinglists.test.ts
++++ b/bloglist-legacy/src/readinglists.test.ts
+@@ -42,1 +42,1 @@
+-  assert.equal(res.status, 403);
++  assert.equal(res.status, 200);
 $ echo $?
 1
 ```
 
-Even a one-byte whitespace change or a skipped `test.skip(...)` flips the SHA-256 digest and fails immediately with exit code `1`.
-
-> **NB:** Add `.test-hashes.json` to your `.gitignore` so local snapshots do not pollute `git status`. Notice also that this check is meant for **fixing-code sessions** where tests should remain untouched; when you intentionally add new tests in a later feature slice, take a fresh `--snapshot` first.
+> **NB:** This check is meant for **fixing-code sessions** where existing tests must stay untouched. When you intentionally add or update tests in a new feature slice, commit your red tests first, then run `check:tests-untouched` while the agent fixes the implementation.
 
 ---
 
-### Exercise 15.14: Fresh-Context Review & SHA-256 Test-Immutability Guard
+### Exercise 15.14: Fresh-Context Review & Git-Based Test-Immutability Guard
 
 1. Create a temporary `git worktree` (or open a brand-new read-only agent session with zero prior chat history), give it only `bloglist-legacy/specs/reading-lists.md` and the combined Reading Lists diff (`git diff`), and ask it to audit for Non-Goals violations, missing `401`/`403`/`404` checks, or `as` type casts. Record the review findings (and any fixes you applied) in `reports/15-14-fresh-review.md`, then clean up any temporary worktree with `git worktree remove`.
-2. Add `"scripts/**/*.ts"` to `bloglist-legacy/tsconfig.json` and build `bloglist-legacy/scripts/check-test-immutability.ts` as a standalone Node 24 CLI script supporting:
-   - `--snapshot`: writes a JSON manifest of SHA-256 hashes for all `*.test.ts`, `*.test.tsx`, and `e2e/*.spec.ts` files (for example, to `.test-hashes.json`, which should be listed in `.gitignore`).
-   - `--verify`: compares current test-file hashes on disk against the saved snapshot and exits non-zero with a clear list of modified, added, or deleted test files if anything changed.
-3. Prove the guard works by running `--snapshot`, temporarily modifying one character in a test file, running `--verify` to confirm it exits non-zero, and then restoring the test file (`git restore`) and confirming `--verify` and `npm run verify` both pass. Commit and push.
+2. Add `"check:tests-untouched": "git diff HEAD --exit-code -- \":(glob)**/*.test.ts\" \":(glob)**/*.test.tsx\" \"e2e/*.spec.ts\""` to `bloglist-legacy/package.json` and reference it in your `bloglist-legacy/.agents/skills/verify-pr/SKILL.md` checklist.
+3. Prove it works: temporarily modify one character in a committed test file, run `npm --prefix bloglist-legacy run check:tests-untouched` and confirm it exits non-zero, then restore the test file (`git restore`) and confirm `check:tests-untouched` and `npm run verify` both pass. Commit and push.
 
 ---
 
 ## Chapter Summary
 
-1. In Exercise `15.11`, you wrote a concise plain-Markdown specification (`bloglist-legacy/specs/reading-lists.md`) with Why, Non-Goals, SQLite migration safety, shared Zod contracts, `WHEN`/`THEN` scenarios, and an Authorization Matrix to eliminate agent guesswork before writing code.
+1. In Exercise `15.11`, you wrote a concise plain-Markdown specification (`bloglist-legacy/specs/reading-lists.md`) with Why, Non-Goals, shared Zod contracts, `WHEN`/`THEN` scenarios, and an Authorization Matrix to eliminate agent guesswork before writing code.
 2. In Exercises `15.12` and `15.13`, you delivered full-stack Reading Lists as two CI-verified vertical-slice PRs under `400` LOC each, using `shared/schemas.ts` as the contract between a fresh backend session and a fresh frontend plus Playwright E2E session.
-3. In Exercise `15.14`, you used an independent fresh-context review (backed by `git worktree`) and Playwright trace workflows to catch blind spots, and built `bloglist-legacy/scripts/check-test-immutability.ts` to detect test-file tampering deterministically with SHA-256.
+3. In Exercise `15.14`, you used an independent fresh-context review (backed by `git worktree`) and Playwright trace workflows to catch blind spots, and wired `check:tests-untouched` (`git diff --exit-code`) to detect test-file tampering deterministically.
 
 ---
 
