@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { DatabaseSync } from 'node:sqlite';
 import jwt from 'jsonwebtoken';
-import { hashPassword, type UserRow } from '../db.ts';
+import { verifyPassword, type UserRow } from '../db.ts';
 import { JWT_SECRET } from '../utils/middleware.ts';
 
 export function createLoginRouter(db: DatabaseSync): Router {
@@ -18,7 +18,7 @@ export function createLoginRouter(db: DatabaseSync): Router {
       .prepare('SELECT id, username, name, passwordHash, role FROM users WHERE username = ?')
       .get(username) as UserRow | undefined;
 
-    if (!user || user.passwordHash !== hashPassword(password)) {
+    if (!user || !verifyPassword(password, user.passwordHash)) {
       res.status(401).json({ error: 'invalid username or password' });
       return;
     }

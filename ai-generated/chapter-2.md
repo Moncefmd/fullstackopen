@@ -9,21 +9,21 @@ title: "Chapter 2: Coding Agents Under the Hood"
 
 ---
 
-In Chapter 1, you drove an existing coding agent in `vibe-lab/` and saw how fast it can build, and how quickly long threads or missing tests go off the rails. Up to now, the agent itself has been a black box.
+In Chapter 1, you drove an existing coding agent inside `mini-agent/src/sandbox/` and saw how fast it can prototype—and how quickly long threads or missing tests go off the rails. Up to now, the agent itself has been a black box.
 
-In this chapter, we open that box by finishing `mini-agent/`. You will build your own minimal TypeScript coding agent from scratch, break a few pieces of it on purpose to see why they fail, and watch it close a real **search, read, edit, test** loop on disk.
+In this chapter, we open that box. Instead of guessing how tools like Cline, Codex, or Claude Code work, we will build a tiny toy agent (`notes-helper-agent.ts`) step by step, break it on purpose to see why naive implementations fail, and then apply those same mechanics in your exercises to finish `mini-agent/` and measure how reliably it fixes a real bug across multiple runs.
 
 ## Learning Objectives
 
 After completing this chapter, you will be able to:
 
-1. Explain the stateless LLM message loop, the `/v1/chat/completions` `tool_calls` and `tool_call_id` contract, and how static system prompts and prefix caching affect token budgets and latency.
-2. Build a minimal TypeScript coding agent with workspace-confined read and search tools (`resolveWorkspacePath`, `search_files`, line-bounded `read_file`) and a unique-match `edit_file` tool that returns errors cleanly instead of crashing the loop.
-3. Close the self-verification loop by adding a bounded `run_tests` tool and `maxTurns` budget, then running `mini-agent` live to fix a failing test fixture.
+1. Explain the stateless LLM message loop, the `/v1/chat/completions` `tool_calls` and `tool_call_id` contract, and how static system prompts preserve prefix caching.
+2. Build a minimal TypeScript coding agent with workspace-confined read/search tools, unique-match snippet editing, bounded test execution, and a `maxTurns` budget—and verify it offline with `node:test`.
+3. Explain why a single successful agent run (`N = 1`) is misleading for probabilistic models, and build an isolated `os.tmpdir()` evaluation harness that measures pass rate, mean turns, and mean token usage over repeated trials.
 
 ---
 
-## 1. The Stateless LLM Loop and Tool Calling
+## 1. Stage 1: A Single-Turn Tool Call (and How Turn 2 Breaks)
 
 If you paste a bug report into a browser chat window, the model can guess at a fix, but it cannot inspect your repository or run `node --test`. A **coding agent** replaces that manual copy-pasting with a **harness**:
 
@@ -36,132 +36,220 @@ User Prompt
 │                                                     │
 │  1. Send system + messages + tool schemas to LLM    │
 │  2. LLM returns final text OR tool_calls            │
-│  3. Harness validates & executes tools on disk      │
+│  3. Harness validates & executes tools locally      │
 │  4. Append normalized assistant + tool results      │
 │  5. Repeat until final text or maxTurns reached     │
 └─────────────────────────────────────────────────────┘
 ```
 
-Look closely at the boundary in that diagram. The **LLM is completely stateless**: it remembers nothing between HTTP calls unless the harness resends `messages`, and it never touches your filesystem directly. Your **harness** owns `messages`, executes tools on disk, and enforces safety and token limits.
+Look closely at the boundary in that diagram. The **LLM is completely stateless**: it remembers nothing between HTTP calls unless the harness resends `messages`, and it never touches your disk or memory directly. Your **harness** owns `messages`, executes tools, and enforces safety and token limits.
 
-### Tracing a 2-turn `tool_calls` exchange
+Let's see this in action with a tiny toy script `notes-helper-agent.ts` that keeps two notes in memory and gives the model **one** read-only tool, `get_note`:
 
-When you include a `tools` array of JSON Schema function definitions in `POST /v1/chat/completions`, the model can reply with `message.tool_calls` instead of a plain text answer. Let's trace what a real 2-turn exchange looks like on the wire when we ask: *"What does `add` do in `math.ts`?"*
+```typescript
+// notes-helper-agent.ts
+const baseUrl = (process.env.LLM_BASE_URL ?? 'http://localhost:11434/v1').replace(/\/+$/, '');
+const apiKey = process.env.LLM_API_KEY ?? 'ollama';
+const model = process.env.LLM_MODEL ?? 'ministral-3:8b';
 
-On **Turn 1**, our harness sends the system prompt, the user question, and the `read_file` tool schema:
+const notes: Record<string, string> = {
+  '1': 'Buy oat milk on the way home',
+  '2': 'Review PR #42 before 15:00',
+};
+
+const tools = [
+  {
+    type: 'function',
+    function: {
+      name: 'get_note',
+      description: 'Read a note by its numeric string id (for example "1" or "2").',
+      parameters: {
+        type: 'object',
+        properties: { id: { type: 'string' } },
+        required: ['id'],
+      },
+    },
+  },
+];
+
+const messages: Array<Record<string, unknown>> = [
+  { role: 'system', content: 'You are a concise notes assistant. Use get_note to look up notes.' },
+  { role: 'user', content: 'What does note 2 say?' },
+];
+
+const res = await fetch(`${baseUrl}/chat/completions`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+  body: JSON.stringify({ model, messages, tools }),
+});
+
+const data = await res.json();
+console.log(JSON.stringify(data.choices[0].message, null, 2));
+```
+
+Run `node notes-helper-agent.ts`. Because the model does not have note `2` in its context yet, it does not answer with plain text—it replies with `tool_calls`:
 
 ```json
 {
-  "model": "ministral-3:8b",
-  "messages": [
-    { "role": "system", "content": "You are a careful coding assistant. Use tools to inspect files before answering." },
-    { "role": "user", "content": "What does add do in math.ts?" }
-  ],
-  "tools": [
+  "role": "assistant",
+  "content": null,
+  "tool_calls": [
     {
+      "id": "call_01",
       "type": "function",
       "function": {
-        "name": "read_file",
-        "description": "Read a 1-indexed line slice of a workspace file.",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "path": { "type": "string" },
-            "startLine": { "type": "integer" },
-            "endLine": { "type": "integer" }
-          },
-          "required": ["path"]
-        }
+        "name": "get_note",
+        "arguments": "{\"id\":\"2\"}"
       }
     }
   ]
 }
 ```
 
-The model does not have `math.ts` in its context yet, so instead of guessing, it replies with `tool_calls`:
+Notice that `function.arguments` is a JSON-encoded **string**, not a parsed object.
 
-```json
-{
-  "choices": [
-    {
-      "message": {
-        "role": "assistant",
-        "content": null,
-        "tool_calls": [
-          {
-            "id": "call_01",
-            "type": "function",
-            "function": {
-              "name": "read_file",
-              "arguments": "{\"path\":\"math.ts\",\"startLine\":1,\"endLine\":20}"
-            }
-          }
-        ]
-      }
-    }
-  ]
-}
+Now suppose we try to execute `get_note` and send Turn 2 back to the model. Here is the naive version almost everyone writes on their first try:
+
+```typescript
+const msg = data.choices[0].message;
+messages.push(msg); // looks harmless, right?
+
+const call = msg.tool_calls[0];
+const args = JSON.parse(call.function.arguments) as { id: string };
+messages.push({ role: 'tool', content: notes[args.id] }); // forgot tool_call_id!
 ```
 
-Notice that `function.arguments` is a JSON-encoded **string**, not an object. Our harness parses that string, reads `math.ts` from disk, and sends **Turn 2** with both the assistant's `tool_calls` message and a `{ role: "tool" }` result message appended:
-
-```json
-{
-  "model": "ministral-3:8b",
-  "messages": [
-    { "role": "system", "content": "You are a careful coding assistant. Use tools to inspect files before answering." },
-    { "role": "user", "content": "What does add do in math.ts?" },
-    {
-      "role": "assistant",
-      "content": null,
-      "tool_calls": [
-        {
-          "id": "call_01",
-          "type": "function",
-          "function": {
-            "name": "read_file",
-            "arguments": "{\"path\":\"math.ts\",\"startLine\":1,\"endLine\":20}"
-          }
-        }
-      ]
-    },
-    {
-      "role": "tool",
-      "tool_call_id": "call_01",
-      "content": "1: export const add = (a: number, b: number) => a + b;"
-    }
-  ]
-}
-```
-
-Now the model sees the file contents and replies with plain text (`content: "add(a, b) returns the sum of two numbers."`, no `tool_calls`), and the loop terminates.
-
-### Three ways this loop breaks on Turn 2
-
-That 2-turn handshake looks simple until you test it against real providers and real models. Three small mistakes account for most early harness bugs:
-
-First, **pushing the raw provider `msg` object**. It is tempting to write `messages.push(msg)` directly from `data.choices[0].message`. That works on Ollama, then fails with HTTP `400` on stricter OpenAI-compatible layers (such as Gemini or OpenRouter) that attach extra provider-specific fields like `refusal` or `annotations`, or omit `content` altogether when `tool_calls` is present. Always normalize the pushed assistant message to `{ role: 'assistant', content: msg.content ?? null, ...(msg.tool_calls ? { tool_calls: msg.tool_calls } : {}) }`.
-
-Second, **omitting or mismatching `tool_call_id`**. Every `{ role: 'tool' }` message must echo the exact `call.id` from the assistant's `tool_calls` entry. If you omit `tool_call_id` or generate a new ID yourself, the server rejects Turn 2 with `400 Bad Request`.
-
-Third, **letting `ENOENT` crash `executeTool`**. Models regularly guess wrong filenames (`maths.ts` instead of `math.ts`) or emit malformed JSON arguments. If `readFileSync` throws `ENOENT` uncaught, your Node process exits and the user gets a stack trace. If you wrap both `JSON.parse` and `executeTool` in `try/catch` and return `"Error: ENOENT: no such file or directory..."` as the tool result, the model reads the error on the next turn and searches for the right file.
-
-<!-- Screenshot: terminal output of mini-agent recovering from an ENOENT tool error on Turn 1 and reading the right file on Turn 2 -->
+When we send that second `POST /v1/chat/completions` request, a strict OpenAI-compatible endpoint immediately rejects it:
 
 ```text
-[Turn 1] read_file({"path":"maths.ts"})
-  <- Error: ENOENT: no such file or directory, open '.../maths.ts'
-[Turn 2] search_files({"pattern":"add"})
-  <- math.ts:1: export const add = (a: number, b: number) => a + b;
-[Turn 3] read_file({"path":"math.ts","startLine":1,"endLine":20})
-  <- 1: export const add = (a: number, b: number) => a + b;
+HTTP 400 Bad Request:
+Invalid message at index 3: messages with role 'tool' must have a 'tool_call_id'
+matching a preceding assistant 'tool_calls' entry.
 ```
 
-### Prefix caching and why static prompts matter
+Two subtle protocol bugs hid in those four lines:
 
-Because `messages` grows on every turn, a 10-turn debugging session resends thousands of tokens over and over. Modern cloud providers and local runners optimize this with **prefix caching** (KV-cache reuse). If Turn `N + 1` starts with the **exact same byte-for-byte prefix** (system prompt + `tools` + earlier `messages`) as Turn `N`, the server reuses the cached attention states instead of recomputing them from scratch.
+1. **Missing `tool_call_id`:** Every `{ role: 'tool' }` message must echo the exact `call.id` from the assistant's `tool_calls` array so the provider can pair each result with the call that requested it.
+2. **Pushing the raw provider `msg` object:** Writing `messages.push(msg)` directly works on Ollama, then fails with HTTP `400` on stricter layers (such as Gemini or OpenRouter) when the provider attaches extra response fields like `refusal` or `annotations`, or omits `content` when `tool_calls` is present.
 
-To see why that matters, compare what happens when you keep your system prompt static versus putting a "helpful" timestamp (`Current time: ${new Date().toISOString()}`) at the top of the system prompt:
+Let's fix both lines in `notes-helper-agent.ts` before sending Turn 2:
+
+```typescript
+const msg = data.choices[0].message;
+// highlight-start
+messages.push({
+  role: 'assistant',
+  content: msg.content ?? null,
+  ...(msg.tool_calls ? { tool_calls: msg.tool_calls } : {}),
+});
+// highlight-end
+
+const call = msg.tool_calls[0];
+const args = JSON.parse(call.function.arguments) as { id: string };
+// highlight-start
+messages.push({
+  role: 'tool',
+  tool_call_id: call.id,
+  content: notes[args.id],
+});
+// highlight-end
+```
+
+Now Turn 2 succeeds, and the model replies with plain text: `"Note 2 says: Review PR #42 before 15:00."`
+
+---
+
+## 2. Stage 2: Looping, Error Recovery, and Prefix Caching
+
+A real question might take two, five, or ten tool calls (*"Compare note 1 and note 2"*). Let's wrap our `notes-helper-agent.ts` call in a `for (let turn = 1; turn <= maxTurns; turn++)` loop and add a small `getNote(id)` helper:
+
+```typescript
+// notes-helper-agent.ts
+function getNote(id: string): string {
+  const note = notes[id];
+  if (!note) throw new Error(`Note ${id} not found. Available ids: ${Object.keys(notes).join(', ')}`);
+  return note;
+}
+
+const maxTurns = 5; // highlight-line
+
+// highlight-start
+for (let turn = 1; turn <= maxTurns; turn++) {
+  const res = await fetch(`${baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({ model, messages, tools }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+
+  const data = await res.json();
+  const msg = data.choices[0].message;
+
+  messages.push({
+    role: 'assistant',
+    content: msg.content ?? null,
+    ...(msg.tool_calls ? { tool_calls: msg.tool_calls } : {}),
+  });
+
+  if (!msg.tool_calls?.length) {
+    console.log(`Done in ${turn} turns:`, msg.content);
+    break;
+  }
+
+  for (const call of msg.tool_calls) {
+    const args = JSON.parse(call.function.arguments) as { id: string };
+    const output = getNote(args.id);
+    messages.push({ role: 'tool', tool_call_id: call.id, content: output });
+  }
+}
+// highlight-end
+```
+
+Now let's break it on purpose. Change the user prompt to `"What does note 99 say? If it does not exist, read note 1 instead."` and run `node notes-helper-agent.ts`:
+
+```text
+Error: Note 99 not found. Available ids: 1, 2
+    at getNote (notes-helper-agent.ts:12:19)
+```
+
+Node crashed immediately on Turn 1. The same thing happens whenever a model guesses a misspelled filename (`maths.ts` instead of `math.ts`) or emits malformed JSON inside `call.function.arguments`.
+
+An agent harness should almost **never** crash on a tool error. Instead, catch both `JSON.parse` failures and tool execution errors, and feed the error message right back to the model as a `role: 'tool'` string:
+
+```typescript
+  for (const call of msg.tool_calls) {
+    // highlight-start
+    let output: string;
+    try {
+      const args = JSON.parse(call.function.arguments) as { id: string };
+      output = getNote(args.id);
+    } catch (err) {
+      output = `Error: ${err instanceof Error ? err.message : String(err)}`;
+    }
+    // highlight-end
+    messages.push({ role: 'tool', tool_call_id: call.id, content: output });
+  }
+```
+
+Re-run the exact same prompt and watch the loop recover by itself:
+
+<!-- Screenshot: terminal output of notes-helper-agent recovering from a missing note error on Turn 1 and reading note 1 on Turn 2 -->
+
+```text
+[Turn 1] get_note({"id":"99"})
+  <- Error: Note 99 not found. Available ids: 1, 2
+[Turn 2] get_note({"id":"1"})
+  <- Buy oat milk on the way home
+[Turn 3] Done in 3 turns: Note 99 does not exist. Note 1 says: "Buy oat milk on the way home".
+```
+
+The model read our error message on Turn 1, adapted on Turn 2, and finished cleanly on Turn 3.
+
+### Static system prompts and prefix caching
+
+Because `messages` grows on every turn, a 10-turn debugging session resends thousands of tokens over and over. Modern cloud providers and local runners optimize this with **prefix caching** (KV-cache reuse): if Turn `N + 1` starts with the **exact same byte-for-byte prefix** (system prompt + `tools` + earlier `messages`) as Turn `N`, the server reuses the cached attention states instead of recomputing them from scratch.
+
+Compare what happens when you keep your system prompt static versus putting a "helpful" timestamp (`Current time: ${new Date().toISOString()}`) at the top of the system prompt:
 
 ```text
 # Static system prompt (prefix cache hit on Turn 4)
@@ -173,167 +261,81 @@ usage: { prompt_tokens: 3428, prompt_tokens_details: { cached_tokens: 0 } }
 latency: 1.85s
 ```
 
-Changing a single token near the start of the prompt invalidates the entire prefix cache for every turn that follows. Keep your system prompt and `toolDefinitions` completely static for the whole session.
-
-> **NB:** Tool outputs also sit inside `messages` for the rest of the thread. If one unbounded `read_file` dumps `package-lock.json` into `messages`, you pay for those uncached tokens on every remaining turn and risk pushing earlier context out of `num_ctx`.
-
-### Workspace-confined read and search tools
-
-Before we let an LLM touch our disk in `mini-agent/src/tools.ts`, we need three guardrails for our read-only tools.
-
-The first guardrail is **workspace confinement** via `resolveWorkspacePath(workspaceRoot, targetPath)`. Never capture `process.cwd()` at module load time, because tests and multi-project runs pass different `workspaceRoot` paths. Instead, resolve `path.resolve(workspaceRoot, targetPath)` and compute `const rel = path.relative(workspaceRoot, resolved)`:
-
-```typescript
-export function resolveWorkspacePath(workspaceRoot: string, targetPath: string): string {
-  const root = path.resolve(workspaceRoot);
-  const resolved = path.resolve(root, targetPath);
-  const rel = path.relative(root, resolved);
-
-  if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
-    throw new Error(`Path escapes workspace: ${targetPath}`);
-  }
-  return resolved;
-}
-```
-
-Asking for `../../.env` or `/etc/passwd` produces a `rel` starting with `..` (or an absolute path on another Windows drive), so it throws immediately before any file read or edit happens. *(We will harden path resolution against symlinks in Chapter 5.)*
-
-The second guardrail is **scoped `search_files(pattern, path?)`**. Recursively walk the directory (skipping `node_modules`, `.git`, and `dist`) and match lines using plain substring search (`line.includes(pattern)`) rather than `new RegExp(pattern)`. That way, if the model searches for `arr[0]` or `user.name`, special regex characters never throw a `SyntaxError`. Format matches as `relativePath:lineNumber: trimmedLine` and cap the list (for example at 100 matches).
-
-The third guardrail is **line-bounded `read_file` and `12_000`-character truncation**. Give `read_file(path, startLine?, endLine?)` optional 1-indexed line bounds and prefix each returned line with its number (`42: const router = ...`) so the model can cite exact lines later. Pass every tool output through `truncateOutput(text, maxChars = 12_000)`, which slices past `MAX_TOOL_OUTPUT_CHARS = 12_000` and appends `\n... [truncated N chars]`.
-
-Here is how the core loop in `mini-agent/src/agent.ts` ties those pieces together:
-
-```typescript
-export interface ToolCall {
-  id: string;
-  type: 'function';
-  function: { name: string; arguments: string };
-}
-
-export interface Message {
-  role: 'system' | 'user' | 'assistant' | 'tool';
-  content: string | null;
-  tool_calls?: ToolCall[];
-  tool_call_id?: string;
-}
-
-const fetchImpl = options.fetch ?? fetch;
-
-for (let turn = 1; turn <= maxTurns; turn++) {
-  const res = await fetchImpl(`${baseUrl}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({ model, messages, tools: toolDefinitions }),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-
-  const data = (await res.json()) as { choices: Array<{ message: Message }> };
-  const msg = data.choices[0]?.message;
-  if (!msg) throw new Error('Empty choices from LLM');
-
-  messages.push({
-    role: 'assistant',
-    content: msg.content ?? null,
-    ...(msg.tool_calls ? { tool_calls: msg.tool_calls } : {}),
-  });
-  if (!msg.tool_calls?.length) {
-    return { finalText: msg.content ?? '', turns: turn };
-  }
-
-  for (const call of msg.tool_calls) {
-    let output: string;
-    try {
-      output = executeTool(workspaceRoot, call.function.name, call.function.arguments);
-    } catch (err) {
-      output = `Error: ${err instanceof Error ? err.message : String(err)}`;
-    }
-    messages.push({ role: 'tool', tool_call_id: call.id, content: output });
-  }
-}
-throw new Error(`Reached maxTurns (${maxTurns})`);
-```
+Changing a single token near the start of the prompt invalidates the entire prefix cache for every turn that follows. Keep your system prompt and tool schemas completely static for the whole session—and cap tool output lengths so one huge file read does not bloat every subsequent turn.
 
 ---
 
 ### Exercise 15.4: Minimal Read-Only Agent Loop (`mini-agent/`)
 
-Build the modular read-only toolset and agent loop inside `mini-agent/`:
+Now apply what you just built in `notes-helper-agent.ts` to create the real read-only toolset and agent loop inside `mini-agent/`:
 
 1. Create `mini-agent/src/tools.ts` implementing and exporting:
-   - `MAX_TOOL_OUTPUT_CHARS = 12_000` and `truncateOutput(text, maxChars?)`.
-   - `resolveWorkspacePath(workspaceRoot, targetPath)`, accepting `workspaceRoot` explicitly and rejecting `..` traversal and outside absolute paths.
-   - `search_files(pattern, path?)` using `resolveWorkspacePath`, recursively scanning non-ignored files (`node_modules`, `.git`, `dist` skipped), and returning bounded `file:line: text` matches via `truncateOutput`.
-   - Line-bounded `read_file(path, startLine?, endLine?)` returning 1-indexed numbered lines truncated at `MAX_TOOL_OUTPUT_CHARS`.
+   - `MAX_TOOL_OUTPUT_CHARS = 12_000` and `truncateOutput(text, maxChars?)`, which slices past `maxChars` and appends a short truncation notice (for example `\n... [truncated N chars]`).
+   - `resolveWorkspacePath(workspaceRoot, targetPath)`, accepting `workspaceRoot` explicitly (never capturing `process.cwd()` at module load time) and throwing an `Error` if `targetPath` escapes `workspaceRoot` via `..` traversal or an outside absolute path.
+   - `search_files(pattern, path?)` using `resolveWorkspacePath`, recursively walking non-ignored files (`node_modules`, `.git`, `dist` skipped), matching lines with plain substring search (`line.includes(pattern)` so regex characters like `[0]` never throw), and returning bounded `relativePath:lineNumber: trimmedLine` matches via `truncateOutput`.
+   - Line-bounded `read_file(path, startLine?, endLine?)` returning 1-indexed numbered lines (`42: ...`) truncated via `truncateOutput`.
    - `toolDefinitions` and `executeTool(workspaceRoot, name, rawArgs)` with `try/catch` around `JSON.parse` and explicit `switch (name)` dispatch.
-2. Create `mini-agent/src/agent.ts` exporting `runAgentTask(options)` (accepting `workspaceDir`, `prompt`, and optional `baseUrl`, `apiKey`, `model`, `maxTurns`, returning `{ finalText, turns }`), normalizing pushed assistant messages and wrapping `executeTool` in `try/catch`. Guard the CLI entrypoint with `if (import.meta.main)` (supported in Node.js `>= 24.2`) so tests can import `runAgentTask` without triggering CLI execution.
+2. Create `mini-agent/src/agent.ts` exporting `runAgentTask(options)` (accepting `workspaceDir`, `prompt`, and optional `baseUrl`, `apiKey`, `model`, `maxTurns`, returning `{ finalText, turns, totalTokens }`), normalizing pushed assistant messages, echoing `tool_call_id`, and wrapping `executeTool` in `try/catch`. Guard the CLI entrypoint with `if (import.meta.main)` (supported in Node.js `>= 24.2`) so tests can import `runAgentTask` without triggering CLI execution.
 3. Run `npm --prefix mini-agent run typecheck`, then run your read-only CLI against `mini-agent/src/` and ask it to locate and summarize `resolveWorkspacePath`. Commit and push.
 
 ---
 
-## 2. Safe `edit_file`, Bounded `run_tests`, and Closing the Loop
+## 3. Stage 3: From In-Memory Notes to Real Files and Tests on Disk
 
-Read-only tools let an agent diagnose code. To fix bugs reliably, it also needs a safe way to edit files and a deterministic way to check whether its edit actually worked.
+Read-only tools let an agent diagnose code. To fix bugs safely on a real filesystem, we need three design choices that are easy to get wrong on a first draft.
 
-### Why `write_file` truncates code (and why `edit_file` needs two guards)
+### Confining file paths to the workspace
 
-If you give an early prototype a `write_file(path, content)` tool that overwrites an entire file, it works fine on a 20-line script. On a 200-line file, models routinely try to save output tokens by writing:
+When an agent accepts a `path` argument from an LLM, never concatenate strings or trust `path.join` alone. Resolve both the workspace root and the candidate path with `path.resolve`, then ask `path.relative(root, resolved)` how the candidate relates to the root.
+
+If the candidate is outside the workspace, `path.relative` returns either `'..'`, a string starting with `'../'` (or `'..\\'` on Windows via `path.sep`), or an absolute path (when crossing drives on Windows). Reject any of those before touching the filesystem—that stops `../../.env` and `/etc/passwd` cold. *(For a runnable reference that also hardens path resolution against symlink escapes using `realpathSync`, see [`testing-material/notes-reference/src/paths.ts`](../testing-material/notes-reference/src/paths.ts).)*
+
+### Why `write_file` truncates code—and how unique-match editing prevents it
+
+If you give an agent a `write_file(path, content)` tool that overwrites an entire file, it works fine on a 20-line script. On a 200-line file, models routinely try to save output tokens by writing:
 
 ```typescript
 // ... rest unchanged ...
 export function fixedHelper() { ... }
 ```
 
-That silently deletes working code while still passing `tsc --noEmit` if the deleted functions were not imported elsewhere.
+That silently deletes working code while still passing `tsc --noEmit` if the deleted functions are not imported elsewhere.
 
-Instead, we give `mini-agent/` one small, targeted **`edit_file(path, target, replacement)`** tool that replaces an exact snippet:
+A much safer primitive is a targeted **`edit_file(path, target, replacement)`** tool that replaces one exact snippet. The core check is just a few lines of logic:
 
-1. **Confine the path** through `resolveWorkspacePath(workspaceRoot, targetPath)`.
-2. **Require a non-empty, unique match.** Reject empty `target` strings, then count how many times `target` appears in the file. If there are 0 matches, return `"Error: target not found; re-read the file first"` without touching disk so the model stops guessing stale lines. If there are 2 or more matches, return `"Error: target matched multiple locations; include more surrounding context"` so it never edits the wrong `return null;`. Only when there is exactly 1 match do we apply `content.replace(target, () => replacement)` and write the file back.
+```typescript
+// Conceptual unique-match check
+if (!target) throw new Error('target must be non-empty');
 
-### Closing the loop with bounded `run_tests` and `maxTurns`
+const matches = content.split(target).length - 1;
+if (matches === 0) throw new Error('target not found; re-read the file first');
+if (matches > 1) throw new Error('target matched multiple locations; include more surrounding lines');
 
-Without a test tool, an agent edits blind and announces *"All fixed!"* on broken code. At the same time, giving a small agent an unrestricted `run_command` tool (`exec(cmd)`) invites shell injection and accidental `rm -rf` surprises.
-
-Instead, give `mini-agent/` a **bounded `run_tests()` tool** that runs `execFileSync('node', ['--test'], { cwd: workspaceRoot, encoding: 'utf8', timeout: 15_000 })`. Using `execFileSync` avoids shell interpolation completely, and the `15_000` ms timeout stops infinite loops. When `node --test` exits non-zero, `execFileSync` throws an error object that still holds `err.stdout` and `err.stderr`; catch it, format the exit status plus combined output, and pass it through `truncateOutput` so the model sees the exact failing assertion.
-
-Finally, enforce a **`maxTurns` budget** (defaulting to `10`) in `runAgentTask`. If a model repeats a failing edit three times or gets stuck, `maxTurns` stops the loop deterministically instead of burning your API quota.
-
-Let's watch what a full closed-loop run looks like when we point `mini-agent` at a broken `buggy-math/` fixture:
-
-<!-- Screenshot: terminal output of mini-agent running search_files, read_file, run_tests (FAIL), edit_file, and run_tests (PASS) against buggy-math/ -->
-
-```text
-[Turn 1] search_files({"pattern":"test"})
-  <- math.test.ts:4: test('averages positive numbers', () => {
-[Turn 2] read_file({"path":"math.ts","startLine":1,"endLine":40})
-  <- 1: export function average(nums: number[]): number {
-  <- 2:   return nums.reduce((a, b) => a + b, 0) / nums.length;
-  <- 3: }
-[Turn 3] run_tests({})
-  <- Exit 1: FAIL "returns 0 for empty array" (expected 0, got NaN)
-[Turn 4] edit_file({"path":"math.ts","target":"return nums.reduce((a, b) => a + b, 0) / nums.length;","replacement":"if (nums.length === 0) return 0;\n  return nums.reduce((a, b) => a + b, 0) / nums.length;"})
-  <- Edited math.ts
-[Turn 5] run_tests({})
-  <- Exit 0: PASS 3/3 tests
-[Turn 6] Done (6 turns): Fixed empty-array handling in math.ts; all 3 tests pass.
+const updated = content.replace(target, () => replacement);
 ```
 
-> **NB:** Notice how `run_tests` runs *before* `edit_file` on Turn 3 and *after* `edit_file` on Turn 5. Observing the failing test first and verifying the pass afterward is what separates an agent loop from blind guessing.
+Notice two subtle details here:
+- When `matches === 0` or `matches > 1`, we throw **without touching disk**, so the model gets a clear `"Error: ..."` tool result and re-reads the file instead of corrupting it.
+- Passing `() => replacement` as the second argument to `String.prototype.replace` prevents JavaScript from interpreting special `$` sequences (`$&`, `$1`, `$$`) if `replacement` happens to contain regex or template-literal syntax.
+
+### Closing the loop with bounded `run_tests`
+
+Without a test tool, an agent edits blind and announces *"All fixed!"* on broken code. At the same time, giving a small agent an unrestricted `run_command` tool backed by `exec(cmd)` invites shell injection and accidental `rm -rf` surprises.
+
+A **bounded `run_tests()` tool** sits in the sweet spot: invoke `execFileSync('node', ['--test'], { cwd: workspaceRoot, encoding: 'utf8', timeout: 15_000 })`. Because `execFileSync` executes `node` directly without spawning a shell, there is no shell interpolation, and the `15_000` ms timeout stops accidental infinite loops. When `node --test` fails (non-zero exit), `execFileSync` throws an error object that still carries `err.stdout` and `err.stderr`; catch it, format the exit status plus combined output, and pass it through `truncateOutput` so the model sees the exact failing assertion on the next turn.
+
+Pair that with a **`maxTurns` budget** (defaulting to `10`) in `runAgentTask`. If a model repeats a failing edit and spins in circles, `maxTurns` stops the loop deterministically instead of burning your API quota.
 
 ---
 
-### Exercise 15.5: Safe `edit_file`, Bounded `run_tests`, and Unit Tests
+### Exercise 15.5: Unique-Match `edit_file`, Bounded `run_tests` & Offline Unit Tests
 
-Add `edit_file` and `run_tests` to `mini-agent/` and verify your tools and turn budget with `node:test`:
+Add `edit_file` and `run_tests` to `mini-agent/` and verify your tools and turn budget offline with `node:test`:
 
 1. In `mini-agent/src/tools.ts`, add `edit_file(path, target, replacement)` and `run_tests()` to `toolDefinitions` and `executeTool`:
-   - `edit_file`: enforce `resolveWorkspacePath` confinement, reject empty, missing, or ambiguous `target` strings without modifying disk, and replace the unique match using `content.replace(target, () => replacement)`.
+   - `edit_file`: enforce `resolveWorkspacePath` confinement, reject empty, missing, or ambiguous `target` strings without modifying disk, and apply the unique replacement using `content.replace(target, () => replacement)`.
    - `run_tests`: execute `node --test` inside `workspaceRoot` using `execFileSync` (never `exec` with shell interpolation) with a `15_000` ms timeout, returning exit status plus combined `stdout` and `stderr` passed through `truncateOutput`.
-2. In `mini-agent/src/agent.ts`, ensure `runAgentTask` enforces `maxTurns` and accepts an optional `fetch` implementation (defaulting to global `fetch`) so unit tests can mock `/v1/chat/completions` offline.
+2. In `mini-agent/src/agent.ts`, ensure `runAgentTask` enforces `maxTurns` and accepts an optional `fetch` implementation (defaulting to global `fetch`) so unit tests can mock `/v1/chat/completions` completely offline.
 3. Create `mini-agent/src/agent.test.ts` using `node:test` and `node:assert/strict` proving:
    - `resolveWorkspacePath` rejects `..` traversal and outside absolute paths.
    - `search_files` skips `node_modules` and `.git` and finds matching lines; `read_file` returns numbered line slices and truncates past `12_000` characters.
@@ -341,13 +343,84 @@ Add `edit_file` and `run_tests` to `mini-agent/` and verify your tools and turn 
    - `runAgentTask` recovers gracefully when a tool throws (returning `"Error: ..."` as the tool message rather than crashing) and stops cleanly when `maxTurns` is exceeded.
 4. Run `npm --prefix mini-agent run typecheck` and `npm --prefix mini-agent test` and confirm all checks pass. Commit and push.
 
-### Exercise 15.6: Live Closed-Loop Bug Fix with `mini-agent`
+---
 
-Watch your own agent close the **search, read, edit, test, verify** loop against a real LLM:
+## 4. Stage 4: Non-Determinism and Agent Evals
 
-1. Inside `mini-agent/fixtures/buggy-math/`, create a small TypeScript module (`math.ts` with 2 to 3 deliberate edge-case bugs, such as integer division rounding or empty-array handling) and a failing test suite (`math.test.ts` using `node:test` and `node:assert/strict`). Confirm `node --test` fails when run inside `mini-agent/fixtures/buggy-math/`.
-2. Point `mini-agent/src/agent.ts` at `mini-agent/fixtures/buggy-math/` (`workspaceDir`) and prompt it to diagnose and fix the failing tests without modifying `math.test.ts`.
-3. Inspect the printed turn-by-turn tool calls (`search_files`, `read_file`, `edit_file`, `run_tests`), verify via `git diff` that `math.test.ts` is untouched and `math.ts` passes `node --test` and `tsc --noEmit`, and commit your fixture and agent trace summary in `reports/15-6-mini-agent-loop.md`.
+Suppose you point your finished agent at a broken fixture, watch it run `search_files` -> `read_file` -> `run_tests` (FAIL) -> `edit_file` -> `run_tests` (PASS), and celebrate: *"My agent works!"*
+
+Here is the catch: **LLMs are probabilistic.** Run the exact same prompt against the exact same fixture five times in a row, and you might see:
+
+- Run 1: passes in 5 turns.
+- Run 2: passes in 6 turns.
+- Run 3: misspells a `target` snippet twice, recovers, passes in 8 turns.
+- Run 4: hits `maxTurns` stuck in a loop (`FAIL`).
+- Run 5: passes in 5 turns.
+
+When `N = 1`, a 60% reliable agent looks identical to a 100% reliable agent. That is why agent engineers measure changes—new system prompts, different models, tighter tool descriptions—with an **eval harness**: a small script that clones a clean fixture into a temporary directory `N` times, runs the agent on each isolated copy, verifies the result deterministically, and aggregates pass rate, turns, and tokens.
+
+Let's sketch a ~25-line `eval-notes-agent.ts` to see how simple a real eval harness is:
+
+```typescript
+// eval-notes-agent.ts
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const TRIALS = 5;
+let passed = 0;
+let totalTurns = 0;
+let totalTokens = 0;
+
+for (let i = 1; i <= TRIALS; i++) {
+  const workDir = mkdtempSync(path.join(tmpdir(), `eval-trial-${i}-`));
+  try {
+    cpSync('fixtures/sample-notes', workDir, { recursive: true });
+    // highlight-start
+    const result = await runSampleAgent({ workspaceDir: workDir, prompt: 'Fix the failing tests.' });
+    totalTurns += result.turns;
+    totalTokens += result.totalTokens;
+
+    execFileSync('node', ['--test'], { cwd: workDir, stdio: 'pipe', timeout: 15_000 });
+    passed++;
+    console.log(`Trial ${i}: PASS (${result.turns} turns, ${result.totalTokens} tokens)`);
+    // highlight-end
+  } catch (err) {
+    console.log(`Trial ${i}: FAIL (${err instanceof Error ? err.message : String(err)})`);
+  } finally {
+    rmSync(workDir, { recursive: true, force: true }); // highlight-line
+  }
+}
+
+console.log({
+  passRate: `${Math.round((passed / TRIALS) * 100)}% (${passed}/${TRIALS})`,
+  avgTurns: Number((totalTurns / TRIALS).toFixed(1)),
+  avgTokens: Math.round(totalTokens / TRIALS),
+});
+```
+
+Look at what that tiny loop gives you:
+
+1. **Isolation:** Every trial runs on a fresh copy inside `os.tmpdir()` and cleans up in `finally`, so a successful edit on Trial 1 never leaks into Trial 2.
+2. **Objective grading:** The harness does not ask the LLM whether it succeeded—it runs `node --test` itself and checks exit code `0`.
+3. **Comparable metrics:** When you tweak your system prompt or swap `ministral-3:3b` for `ministral-3:8b`, you can immediately see whether `passRate` went up and whether `avgTurns` or `avgTokens` went down.
+
+---
+
+### Exercise 15.6*: Live Closed-Loop Bug Fix & Multi-Run Reliability Eval
+
+*(Exercises marked with `*` are stretch exercises.)*
+
+Watch your own agent close the **search, read, edit, test, verify** loop against a real LLM, then measure its reliability across multiple isolated trials:
+
+1. Inside `mini-agent/fixtures/buggy-math/`, create a small TypeScript module (`math.ts` with 2 to 3 deliberate edge-case bugs, such as empty-array averaging or integer rounding) and a failing test suite (`math.test.ts` using `node:test` and `node:assert/strict`). Confirm `node --test` fails when run inside `mini-agent/fixtures/buggy-math/`.
+2. Point `mini-agent/src/agent.ts` at a temporary copy of `mini-agent/fixtures/buggy-math/` (keep the committed fixture buggy so your eval can reuse it!) and watch it diagnose and fix the failing tests without modifying `math.test.ts`.
+3. Create `mini-agent/src/eval.ts` (and an `"eval"` script in `mini-agent/package.json`) that runs `runAgentTask` against `mini-agent/fixtures/buggy-math/` for **`N >= 5` isolated trials** in `os.tmpdir()`:
+   - Copy `mini-agent/fixtures/buggy-math/` into a fresh `mkdtempSync` directory for each trial and delete it in `finally`.
+   - Grade each trial deterministically: both `node --test` must exit `0` **and** `math.test.ts` must remain byte-for-byte identical to the original fixture (catching silent test tampering automatically!).
+   - Print per-trial status plus summary metrics: `passRate`, `avgTurns`, and `avgTokens`.
+4. Run `npm --prefix mini-agent run typecheck`, `npm --prefix mini-agent test`, and `npm --prefix mini-agent run eval`. Commit and push.
 
 > **NB:** Have `math.test.ts` import `./math.ts` with an explicit `.ts` extension and stick to erasable TypeScript syntax so `node --test` runs directly inside `mini-agent/fixtures/buggy-math/` without a separate `package.json`. Notice also that `mini-agent/tsconfig.json` sets `"include": ["src/**/*.ts"]`, which keeps `fixtures/` separate from `mini-agent`'s own `typecheck`.
 
@@ -355,9 +428,9 @@ Watch your own agent close the **search, read, edit, test, verify** loop against
 
 ## Chapter Summary
 
-1. Because the LLM is stateless, your harness owns `messages`, normalizes assistant `tool_calls` replies, echoes each `tool_call_id`, catches tool errors so the model can recover, and keeps system prompts and tool schemas static to preserve prefix caching.
-2. In Exercises `15.4` and `15.5`, you built `mini-agent/src/tools.ts` and `mini-agent/src/agent.ts` with workspace-confined `resolveWorkspacePath`, substring-based `search_files`, line-bounded `read_file` with `12_000`-character truncation, unique-match `edit_file`, and full `node:test` coverage in `mini-agent/src/agent.test.ts`.
-3. In Exercises `15.5` and `15.6`, you closed the self-verification loop with a bounded `run_tests` tool (`execFileSync`) and `maxTurns` guard, then ran `mini-agent` live against `mini-agent/fixtures/buggy-math/` and recorded the trace in `reports/15-6-mini-agent-loop.md`.
+1. Because the LLM is stateless, your harness owns `messages`, normalizes assistant `tool_calls` replies, echoes each `tool_call_id`, catches tool errors so the model can recover on the next turn, and keeps system prompts and tool schemas static to preserve prefix caching.
+2. In Exercises `15.4` and `15.5`, you built `mini-agent/src/tools.ts` and `mini-agent/src/agent.ts` with workspace-confined `resolveWorkspacePath`, substring-based `search_files`, line-bounded `read_file` with `12_000`-character truncation, unique-match `edit_file`, bounded `execFileSync` `run_tests`, `maxTurns`, and offline `node:test` coverage in `mini-agent/src/agent.test.ts`.
+3. In Exercise `15.6*`, you tested `mini-agent` live against `mini-agent/fixtures/buggy-math/` and built `mini-agent/src/eval.ts` to measure pass rate, mean turns, and mean tokens across `N >= 5` isolated `os.tmpdir()` trials while verifying that `math.test.ts` stays untouched.
 
 ---
 

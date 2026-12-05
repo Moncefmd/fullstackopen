@@ -1,0 +1,22 @@
+{
+  "servers": {
+    "notes-local": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${workspaceFolder}/src/mcp.ts"],
+      "env": {
+        "NOTES_DATA_DIR": "${workspaceFolder}/tmp-data",
+        "NOTES_FILE": "notes.json"
+      }
+    },
+    "notes-readonly": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${workspaceFolder}/src/mcp.ts", "--read-only"],
+      "env": {
+        "NOTES_DATA_DIR": "${workspaceFolder}/tmp-data",
+        "NOTES_FILE": "notes.json"
+      }
+    }
+  }
+}

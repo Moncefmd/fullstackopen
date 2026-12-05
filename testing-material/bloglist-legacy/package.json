@@ -9,9 +9,11 @@
     "dev:frontend": "npm --prefix frontend run dev",
     "build": "npm --prefix frontend run build",
     "typecheck": "tsc --noEmit && npm --prefix frontend run typecheck",
+    "lint": "eslint .",
     "test:backend": "node --test \"src/**/*.test.ts\"",
     "test:frontend": "npm --prefix frontend test",
     "test": "npm run test:backend && npm run test:frontend",
+    "verify": "npm run typecheck && npm run lint && npm test",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -20,12 +22,15 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.25.0",
     "@playwright/test": "^1.52.0",
     "@types/express": "^5.0.1",
     "@types/jsonwebtoken": "^9.0.9",
     "@types/node": "^24.0.0",
     "@types/supertest": "^6.0.3",
+    "eslint": "^9.25.0",
     "supertest": "^7.1.0",
-    "typescript": "^5.8.0"
+    "typescript": "^5.8.0",
+    "typescript-eslint": "^8.31.0"
   }
 }

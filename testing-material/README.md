@@ -15,13 +15,12 @@ This directory contains three things:
 
 ### What Lives Where in Part 15
 
-Students work through **three progressive stages** inside their single Part 15 submission repository (`fullstack-open-part15/`):
+Students work inside a single Part 15 submission repository (`fullstack-open-part15/`) with **two project folders** across the 15 exercises (`15.1`–`15.15`):
 
 | Project | Origin | Role Across Part 15 |
 | :--- | :--- | :--- |
-| **`vibe-lab/`** | Vibe-coded from scratch (Chapter 1) | Rapid conversational prototyping and edge-case auditing with `node:test` (Exercises `15.2`–`15.3`). |
-| **`mini-agent/`** | Built from scratch by you (Chapters 1–2) | Your minimal OpenAI-compatible TypeScript coding agent with read/search tools, basic workspace confinement, safe `edit_file`, and bounded `run_tests` (Exercises `15.1`, `15.4`–`15.6`). |
-| **`bloglist-legacy/`** | Copied from `testing-material/bloglist-legacy/` (`15.7`) | The evolved full-stack Bloglist app from Full Stack Open Parts 4–5 after two years of unguided "AI slop" — audited, repaired, and guarded with a non-root Dev Container, `AGENTS.md`, type-checked ESLint, Skills & CI in Chapter 3 (`15.7`–`15.10`), extended with spec-driven Reading Lists, fresh-context review & Git-based test immutability in Chapter 4 (`15.11`–`15.14`), and exposed via a framework-free `BlogService` domain core, MCP `stdio`, least-privilege boundaries, and an agent-ergonomic `--json` CLI in Chapter 5 (`15.15`–`15.18`). |
+| **`mini-agent/`** | Built from scratch by you (Chapters 1, 2 & 4) | Your minimal OpenAI-compatible TypeScript coding agent with read/search tools, workspace confinement, safe `edit_file`, bounded `run_tests`, and a read-only `delegate_explore` subagent. |
+| **`bloglist-legacy/`** | Copied from `testing-material/bloglist-legacy/` (Chapter 3) | The evolved full-stack Bloglist app from Full Stack Open Parts 4–5 after two years of unguided "AI slop" — shipped with a pre-baked `src/services/blog-service.ts`, pre-installed type-checked ESLint (`npm run verify`), `.devcontainer/devcontainer.json`, and `ci.example.yml`. Audited, repaired, and guarded with `AGENTS.md`, Skills, deterministic test-immutability guardrails (`guard-agent.ts`), and CI in Chapter 3, extended with spec-driven Bookmarks (`<300` LOC) and programmatic subagents (`delegate_explore` & `review-diff.ts`) in Chapter 4, and exposed via MCP `stdio`, least-privilege boundaries, and an agent-ergonomic `--json` CLI in Chapter 5. |
 
 *(Plus `testing-material/notes-reference/`, which is strictly a read-only reference for the in-chapter Notes walkthrough examples — not a student project.)*
 
@@ -41,7 +40,7 @@ Students work through **three progressive stages** inside their single Part 15 s
 
 When choosing between `ministral-3:3b` and `ministral-3:8b` (or a cloud tier), keep **Turn-1 prompt overhead** in mind:
 
-- **Cline sends ~10k–12k tokens on Turn 1** (its system prompt, workspace environment block, and schemas for its built-in tools) before counting your prompt or the files it opens. By comparison, your minimal `mini-agent/` in Chapter 1 uses only ~1.5k tokens of prompt overhead.
+- **Cline sends ~10k–12k tokens on Turn 1** (its system prompt, workspace environment block, and schemas for its built-in tools) before counting your prompt or the files it opens. By comparison, your minimal `mini-agent/` in Chapter 2 uses only ~1.5k tokens of prompt overhead.
 - **Ollama defaults `num_ctx` to `2048` or `4096`** on `/v1/chat/completions` unless explicitly increased—and **silently truncates the earliest tokens** (the top of Cline's system instructions) without returning an HTTP error.
 - **Practical takeaway:** `ministral-3:3b` works well for lightweight `mini-agent/` loops and isolated single-file scripts, whereas **Cline + multi-file full-stack tasks** across `bloglist-legacy/` (`shared/`, Express routes, React components, and tests) realistically need **`ministral-3:8b` (or `14b`) with `Context Window` set to `16384`–`32768`**, or a free/student cloud tier.
 
@@ -51,7 +50,7 @@ When choosing between `ministral-3:3b` and `ministral-3:8b` (or a cloud tier), k
 
 ## Step 1: Install Ollama
 
-[Ollama](https://ollama.com/) runs open-weight models locally on your computer and exposes both its native API (`http://localhost:11434`) and an **OpenAI-compatible `/v1` API** (`http://localhost:11434/v1`) used by our Chapter 1 TypeScript agent.
+[Ollama](https://ollama.com/) runs open-weight models locally on your computer and exposes both its native API (`http://localhost:11434`) and an **OpenAI-compatible `/v1` API** (`http://localhost:11434/v1`) used by our Chapter 2 TypeScript agent.
 
 - **macOS:** Download the installer from [ollama.com/download](https://ollama.com/download), or run `brew install ollama`.
 - **Windows:** Download and run the installer from [ollama.com/download](https://ollama.com/download).
@@ -121,15 +120,16 @@ If you also want inline tab-autocomplete alongside chat:
 
 ## Step 4: Explore the Starter & Reference Projects
 
-### 1. `bloglist-legacy/` — Student Starter: "Bloglist, Two Years Later" (Chapters 3–5, Exercises `15.7`–`15.18`)
+### 1. `bloglist-legacy/` — Student Starter: "Bloglist, Two Years Later" (Chapters 3–5)
 
 **Why it exists:** A realistic brownfield **Full-Stack TypeScript** application returning to Full Stack Open's Bloglist (Parts 4–5) after two years of unguided coding-agent ("vibe coder") additions:
-- `src/` — Express 5 + `node:sqlite` backend (`app.ts`, `db.ts`, `routes/`, `utils/`, `server.ts`) and `node:test` backend tests
+- `src/` — Express 5 + `node:sqlite` backend (`app.ts`, `db.ts`, `services/blog-service.ts`, `routes/`, `utils/`, `server.ts`) and `node:test` backend tests
 - `shared/` — Shared Zod schemas and inferred TypeScript types (`schemas.ts`)
 - `frontend/` — React 19 + Vite UI with Vitest + React Testing Library tests
 - `e2e/` — Playwright end-to-end browser tests (`bloglist.spec.ts`)
+- `eslint.config.mjs`, `.devcontainer/devcontainer.json`, and `ci.example.yml` — Pre-installed type-checked ESLint (`npm run verify`), non-root `node:24-bookworm` Dev Container config, and starter GitHub Actions CI workflow
 
-Even though initial checks pass out of the box, the codebase has accumulated classic AI-slop defects and missing guardrails. You will audit, repair, and wrap it in a Dev Container, `AGENTS.md`, ESLint, Skills, and CI in Chapter 3, ship spec-driven Reading Lists with fresh-context review and Git-based test immutability in Chapter 4, and extract a `BlogService` domain core exposed via MCP `stdio`, least-privilege boundaries, and an agent-ergonomic `--json` CLI in Chapter 5.
+Even though `npm run verify` passes out of the box, the codebase has accumulated classic AI-slop defects and missing repo-level guardrails. You will audit and repair those defects and wire up `AGENTS.md`, Skills, deterministic test-immutability guardrails (`guard-agent.ts`), and CI in Chapter 3, ship spec-driven Bookmarks (`<300` LOC) and programmatic subagents (`delegate_explore` & `review-diff.ts`) in Chapter 4, and expose the pre-baked `BlogService` via MCP `stdio`, least-privilege boundaries, and an agent-ergonomic `--json` CLI in Chapter 5.
 
 **How to set up and run the baseline:**
 
@@ -143,8 +143,7 @@ Even though initial checks pass out of the box, the codebase has accumulated cla
    ```
 3. Run the full-stack verification baseline:
    ```bash
-   npm run typecheck
-   npm test
+   npm run verify
    npm run test:e2e
    ```
 4. For interactive local development, copy `.env.example` to `.env` (which defines `JWT_SECRET` and is loaded automatically by `npm start` and `npm run dev:backend` via `node --env-file-if-exists=.env`), then run the backend (`http://localhost:3003`) and Vite frontend (`http://localhost:5173`, proxying `/api`) in two terminals:
@@ -174,3 +173,4 @@ npm run verify   # tsc --noEmit && eslint . && node --test
 - **Slow responses or out-of-memory errors:** Switch to `ministral-3:3b` for `mini-agent/`, close heavy applications, or swap to a free/student cloud tier from [Chapter 1](../ai-generated/chapter-1.md).
 - **Model ignores instructions or emits broken tool calls in Cline:** Check that Cline's **Context Window** is at least `16384` (`32768` recommended) so Ollama does not silently truncate Cline's ~10k–12k token system prompt, start a fresh task, and switch from `3b` to `8b+` or a cloud tier for multi-file edits.
 - **Playwright fails with missing browser or system libraries:** Run `npx playwright install --with-deps chromium` inside `bloglist-legacy/`.
+- **`ERR_NO_TYPESCRIPT` when running `.ts` files directly on Linux/WSL:** Debian/Ubuntu/WSL `apt` `nodejs` (`+dfsg`) builds omit native TypeScript stripping. Install official Node 24 LTS via `nvm`, `fnm`, or NodeSource, or run inside the `node:24-bookworm` Dev Container.

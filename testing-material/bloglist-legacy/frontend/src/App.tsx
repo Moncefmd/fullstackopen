@@ -137,7 +137,7 @@ export default function App() {
       {!user ? (
         <section style={{ marginBottom: 24, padding: 16, border: '1px solid #e5e7eb', borderRadius: 6 }}>
           <h2>Log in</h2>
-          <form onSubmit={handleLogin} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <form onSubmit={(e) => { void handleLogin(e); }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <input
               type="text"
               name="username"
@@ -171,7 +171,7 @@ export default function App() {
           </div>
 
           <form
-            onSubmit={handleCreateBlog}
+            onSubmit={(e) => { void handleCreateBlog(e); }}
             style={{
               display: 'grid',
               gap: 8,

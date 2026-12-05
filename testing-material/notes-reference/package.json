@@ -7,7 +7,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "node --test",
+    "test": "node --test \"src/**/*.test.ts\"",
     "verify": "npm run typecheck && npm run lint && npm test",
     "cli": "node src/cli.ts",
     "mcp": "node src/mcp.ts",

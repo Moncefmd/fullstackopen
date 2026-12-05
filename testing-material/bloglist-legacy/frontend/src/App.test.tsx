@@ -39,12 +39,17 @@ describe('Bloglist frontend', () => {
   it('renders blogs fetched from the API', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
+      vi.fn((input: RequestInfo | URL) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url;
         if (url.includes('/comments')) {
-          return new Response(JSON.stringify([]), { status: 200 });
+          return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }));
         }
-        return new Response(JSON.stringify(sampleBlogs), { status: 200 });
+        return Promise.resolve(new Response(JSON.stringify(sampleBlogs), { status: 200 }));
       }),
     );
 

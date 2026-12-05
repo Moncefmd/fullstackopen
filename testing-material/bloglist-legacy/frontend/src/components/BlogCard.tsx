@@ -83,7 +83,7 @@ export function BlogCard({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
             <span>{blog.likes} likes</span>
-            <button type="button" onClick={() => onLike(blog)}>
+            <button type="button" onClick={() => { void onLike(blog); }}>
               Like
             </button>
           </div>
@@ -111,7 +111,7 @@ export function BlogCard({
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, fontSize: '0.9rem', color: '#555' }}>
             {blog.userName && <span>Added by {blog.userName}</span>}
             {currentUser && currentUser.username === blog.username && (
-              <button type="button" onClick={() => onDelete(blog.id)}>
+              <button type="button" onClick={() => { void onDelete(blog.id); }}>
                 Delete
               </button>
             )}
@@ -133,7 +133,7 @@ export function BlogCard({
               </ul>
             )}
 
-            <form onSubmit={handleCommentSubmit} style={{ display: 'flex', gap: 6 }}>
+            <form onSubmit={(e) => { void handleCommentSubmit(e); }} style={{ display: 'flex', gap: 6 }}>
               <input
                 type="text"
                 aria-label={`Comment on ${blog.title}`}
