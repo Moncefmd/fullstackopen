@@ -1,0 +1,8 @@
+{
+  "name": "fullstack-open-part15 (Node 24 LTS)",
+  "image": "node:24-bookworm",
+  "remoteUser": "node",
+  "runArgs": ["--add-host=host.docker.internal:host-gateway"],
+  "forwardPorts": [3003, 5173],
+  "postCreateCommand": "npm --prefix mini-agent install && npm --prefix bloglist-legacy install && npm --prefix bloglist-legacy/frontend install"
+}
