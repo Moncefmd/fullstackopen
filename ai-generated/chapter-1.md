@@ -13,9 +13,14 @@ We will first check which article has the most likes. We will then put the same 
 
 ## Learning Objectives
 
-- Set up a coding agent and compare the information a language model receives from the agent and from a TypeScript program. Explain how the model generates a reply.
-- Build a small prototype with the agent and identify a decision you left to it.
-- Review the changes and write a test that distinguishes the behaviour you wanted from another plausible interpretation of your request.
+By the end of this chapter, you will be able to
+
+- configure a coding agent to request approval before editing files or running commands
+- explain how a language model uses its context to generate a reply one token at a time
+- assess whether a model received the current contents of a file by examining requests and tool calls
+- identify assumptions in a prototype and refine the instructions you give the agent
+- write a test that distinguishes between two plausible interpretations of a requirement
+- justify accepting or rejecting an agent's changes using evidence from the code and your own tests.
 
 ## Getting started
 
