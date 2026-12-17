@@ -9,13 +9,15 @@ Welcome to Part 15 of [Full Stack Open](https://fullstackopen.com/en/). In this 
 
 ## Overview
 
-You can ask a *coding agent* to investigate a failing test. The agent might run the test, use the failure message to decide which files to examine and propose a change. If you approve the change, the agent can apply it and run the test again.
+By a *coding agent* we mean a program that can carry out a software development task without you having to specify every step. The agents we use in this part rely on a language model to decide what to do next and on tools to carry out those decisions.
+
+For example, you can ask an agent to investigate a failing test. It might run the test, use the failure message to decide which files to examine and propose a change. If you approve the change, the agent can apply it and run the test again.
 
 In this example, the test already specifies the expected behaviour. Now suppose you ask the agent to implement and test a rule that allows blog titles of *at most 100 characters*. The agent might reject a title of exactly 100 characters and write a test that expects the rejection. The test then passes while the defect is present and fails when you correct it.
 
 As the developer, you are responsible for specifying the intended behaviour, deciding what the agent is authorised to do and verifying the result independently.
 
-The part consists of **five chapters and 15 exercises**. We will first familiarize ourselves with using a coding agent. We will then build a simple one of our own in TypeScript. We will then return to the Bloglist application from Parts 4 and 5 to investigate a defect and implement a new feature with an agent. In the final chapter we will develop interfaces through which an agent can use Bloglist and explore more complex workflows.
+The part consists of **five chapters**. We will first familiarize ourselves with using a coding agent. We will then build a simple one of our own in TypeScript. We will then return to the Bloglist application from Parts 4 and 5 to investigate a defect and implement a new feature with an agent. In the final chapter we will develop interfaces through which an agent can use Bloglist and explore more complex workflows.
 
 ## How to study this part
 
