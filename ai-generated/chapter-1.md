@@ -120,12 +120,16 @@ PART15_API_KEY=replace-this-with-your-key
 
 ### Configuring the coding agent
 
-Open only `mini-agent` in your editor. If you use Cline, install the [VS Code extension](https://docs.cline.bot/getting-started/installing-cline) and configure the provider you intend to use in the editor.
+Open only `mini-agent` in your editor. If you use Cline, install the [VS Code extension](https://docs.cline.bot/getting-started/installing-cline) and open the Cline sidebar. Select the gear icon to open *Settings*. Under *API Configuration*, choose your *API Provider*.
 
-- For [Ollama](https://docs.cline.bot/running-models-locally/overview), enter `http://localhost:11434` and choose the model you downloaded, `ministral-3:8b` or `ministral-3:3b`.
+- For [Ollama](https://docs.cline.bot/running-models-locally/overview), leave *Use custom base URL* unchecked to use the default address `http://localhost:11434`. Under *Model*, select the model you downloaded, `ministral-3:8b` or `ministral-3:3b`.
 - For [Google Gemini](https://docs.cline.bot/provider-config/google-gemini), enter the key in the provider settings and select [Gemini 3.5 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite).
 
-If Cline has separate settings for Plan and Act, use the same provider and model for both. You can also use one of the other agents listed above. For instance, you can use Copilot in the editor while the TypeScript program uses Ollama.
+If Cline has separate settings for Plan and Act, use the same provider and model for both. Select *Done* and check the name below the message box. In our example it reads `ollama:ministral-3:8b`.
+
+![Cline with Ollama selected as the API provider and ministral-3:8b highlighted in the Model menu. The same model appears below the message box in a new task.](images/cline-model.png)
+
+You can also use one of the other agents listed above. For instance, you can use Copilot in the editor while the TypeScript program uses Ollama.
 
 ### Exercise 15.1 · What did the agent read?
 
@@ -160,13 +164,17 @@ If the local request fails, check that Ollama is running and that the model name
 
 #### The same request in the editor
 
-Start a new task in your coding agent with only `mini-agent` open. In Cline, use [Plan mode](https://docs.cline.bot/core-workflows/plan-and-act). Throughout this part *Plan* means that we want to inspect the project and discuss a change, and *Act* means that we are ready to consider edits. If you use another agent, use its corresponding controls. A new task means starting with a fresh conversation.
+With only `mini-agent` open, start a new task in your coding agent to begin a fresh conversation. In Cline, select [*Plan*](https://docs.cline.bot/core-workflows/plan-and-act) at the bottom right of the message box. If you use another agent, use the corresponding control.
+
+Throughout this part we use *Plan* to inspect the project and discuss a change. We switch to *Act* when we are ready to consider edits.
 
 > **Before you send the first message, turn off [Auto Approve](https://docs.cline.bot/features/auto-approve) and YOLO mode.** With other agents, check that you can review edits and commands before they run. See, for example, [VS Code's approval settings](https://code.visualstudio.com/docs/agents/run/approvals) and [OpenCode's permissions](https://opencode.ai/docs/permissions/). Allow only the file reads needed for this exercise. Decline requests to open settings files, run commands or change files.
 
 Give the agent the same task.
 
 > Give the title and like count of the most popular blog in src/sandbox/blogs.ts.
+
+![Cline with Plan selected beside Act below the message box and Auto-approve set to None above it.](images/cline-plan.png)
 
 Watch what happens **before** the answer appears. Did you see a request to read the file? Compare the result with `node src/sandbox/blogs.ts`. An editor may already have supplied information about the open files. A correct title alone cannot tell you how it got there.
 
@@ -204,6 +212,10 @@ How does a model that predicts one token at a time produce a whole reply? The pr
 
 Using a trained model to make predictions is called [*inference*](https://en.wikipedia.org/wiki/Large_language_model#Inference). The program can sample from several likely continuations. This is one reason why you may get different replies to the same question.
 
+Suppose the two digits in `likes: 13` are separate tokens. In the example below, the program samples `1` even though `7` is more likely. It then samples `3` from a new distribution, calculated with `1` already in the input. The probabilities are illustrative.
+
+![The program selects 1 (35%) over 7 (45%). With 1 in the input, it selects 3 (55%). The input now ends in likes: 13.](images/next-token.png)
+
 The input available to the model when it generates a reply is called its *context*. Changing a file on your computer leaves the parameters of the model unchanged. Whether the change affects the context depends on the program making the request.
 
 Our TypeScript program included the name `src/sandbox/blogs.ts` in a message. It never read the file. The request would therefore have been identical before and after we changed the number of likes. The two replies could still have differed.
@@ -213,6 +225,10 @@ If the agent read the file before the change, the conversation may still contain
 ### How much fits in the context?
 
 There is a limit to how much text the model can work with at a time. We call this its *context window*. Instructions, earlier messages, tool descriptions, file contents and the reply all take up space in that window. We measure the size of a model in parameters and the size of its context window in tokens.
+
+Suppose the context window holds 32,768 tokens and our request takes up 8,192 of them. How much space is left once the model has generated 4,096 tokens?
+
+![Of the 32,768 tokens in the context window, the request occupies 8,192 and the reply so far occupies 4,096, leaving 20,480 tokens unused.](images/context-window.png)
 
 Even a short question can result in a large request. Cline includes instructions about how to use its tools. If you use Ollama, run `ollama ps` in a terminal the next time you are waiting for a reply. Compare the size of the context window in the `CONTEXT` column with the token count Cline reports.
 
