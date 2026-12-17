@@ -29,7 +29,7 @@ If the aim is to practise regression testing, choose the input and work out the 
 
 We recommend the following working practices.
 
-- **Before asking the agent to explain a defect**, write down your own explanation and one observation that would contradict it. Compare the two explanations against the behaviour of the program.
+- **When investigating a defect**, try to explain it yourself before asking the agent. If your explanations differ, look for a way to tell them apart. If you suspect that the server omitted a value and the agent suggests that the frontend failed to display it, inspect the response in the browser's *Network* tab.
 - **Before approving a change**, inspect the affected files and commands. Review changes to tests as carefully as changes to the implementation. This will help you get a better feel for what an LLM is or is not capable to do.
 - **If successive attempts fail**, reduce the problem to the smallest example that reproduces it. Use that example to decide what information the agent needs for another attempt: Sometimes a fresh context with different information can unlock breakthroughs.
 
@@ -48,7 +48,7 @@ By the end of this part, you should be able to use a range of language models, d
 4. [Spec-Driven Development and Multi-Agent Workflows](chapter-4.md) · 15.10–15.12<br>
    Specify and implement a feature, then check an agent's review against the running application. Explain how a parent agent and a subagent share information in a multi-agent workflow.
 5. [Developing for Agents: Domain Cores, MCP, and CLIs](chapter-5.md) · 15.13–15.15<br>
-   Give an agent access to Bloglist through the Model Context Protocol (MCP) and a command line program. Test what each interface allows the caller to do.
+   Give an agent access to an existing application through the Model Context Protocol (MCP) and a command line interface (CLI). Test which operations each interface permits.
 
 ## Prerequisites and Submissions
 
