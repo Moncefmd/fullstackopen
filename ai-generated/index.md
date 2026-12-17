@@ -21,11 +21,11 @@ The part consists of **five chapters**. We will first familiarize ourselves with
 
 ## How to study this part
 
-**In this part, you are expected to use a coding agent.** The section [Using LLMs](https://courses.mooc.fi/org/uh-cs/courses/full-stack-open-nextjs/chapter-1#7f84feeb-using-llms) in the Next.js material recommends that you develop your own approach to a problem before asking for assistance. The same principle applies here.
+**In this part, you are expected to use a coding agent.** Before asking the agent to implement a feature, decide what the program should do and how you will check the result. You can often describe a test case even if you do not yet know how to write the code. See also [Using LLMs](https://courses.mooc.fi/org/uh-cs/courses/full-stack-open-nextjs/chapter-1#7f84feeb-using-llms) in the Next.js material.
 
-Before starting an exercise, identify the skill you are meant to practise. Use that objective to decide which steps to carry out yourself and which to delegate to an agent.
+Use the learning objective of each exercise to decide which steps to carry out yourself and which to delegate to the agent.
 
-Consider an exercise on regression testing. Choosing an input that exposes a defect and determining the expected result are central to the exercise. Make those decisions yourself. If you are unsure how to express the assertion in TypeScript, you can then ask the agent to find and explain a similar assertion in the project.
+If the aim is to practise regression testing, choose the input and work out the expected result yourself. In the example above, a title of exactly 100 characters distinguishes *at most 100* from *fewer than 100*. The requirement tells you that the application should accept this title. If you need help writing the assertion in TypeScript, you can ask the agent to find a similar test in the project and explain how it works.
 
 We recommend the following working practices.
 
