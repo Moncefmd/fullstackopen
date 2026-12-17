@@ -11,7 +11,7 @@ Welcome to Part 15 of [Full Stack Open](https://fullstackopen.com/en/). In this 
 
 You can ask a *coding agent* to investigate a failing test. The agent might run the test, use the failure message to decide which files to examine and propose a change. If you approve the change, the agent can apply it and run the test again.
 
-In previous parts of the course, you have written tests to check the behaviour of your own code. Suppose you now ask an agent to implement a feature and write the tests for it. If the agent misinterprets a requirement, the same error may occur in both the implementation and the tests. The entire test suite can pass even though the feature fails to meet the requirement.
+In this example, the test already specifies the expected behaviour. Now suppose you ask the agent to implement and test a rule that allows blog titles of *at most 100 characters*. The agent might reject a title of exactly 100 characters and write a test that expects the rejection. The test then passes while the defect is present and fails when you correct it.
 
 As the developer, you are responsible for specifying the intended behaviour, deciding what the agent is authorised to do and verifying the result independently.
 
