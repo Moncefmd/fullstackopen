@@ -9,7 +9,7 @@ Welcome to Part 15 of [Full Stack Open](https://fullstackopen.com/en/). In this 
 
 ## Overview
 
-A *coding agent* is a program that carries out software development tasks on your behalf. For example, given a description of a defect, an agent can examine the source code, make changes to several files and run the tests.
+You can ask a *coding agent* to investigate a failing test. The agent might run the test, use the failure message to decide which files to examine and propose a change. If you approve the change, the agent can apply it and run the test again.
 
 In previous parts of the course, you have written tests to check the behaviour of your own code. Suppose you now ask an agent to implement a feature and write the tests for it. If the agent misinterprets a requirement, the same error may occur in both the implementation and the tests. The entire test suite can pass even though the feature fails to meet the requirement.
 
