@@ -30,7 +30,7 @@ If the aim is to practise regression testing, choose the input and work out the 
 We recommend the following working practices.
 
 - **When investigating a defect**, try to explain it yourself before asking the agent. If your explanations differ, look for a way to tell them apart. If you suspect that the server omitted a value and the agent suggests that the frontend failed to display it, inspect the response in the browser's *Network* tab.
-- **Before approving a change**, inspect the affected files and commands. Review changes to tests as carefully as changes to the implementation. This will help you get a better feel for what an LLM is or is not capable to do.
+- **Before approving a change**, inspect the affected files and commands. Review changes to tests as carefully as changes to the implementation. This will help you get a better feel for what an LLM is or is not capable of doing.
 - **If successive attempts fail**, reduce the problem to the smallest example that reproduces it. Use that example to decide what information the agent needs for another attempt: Sometimes a fresh context with different information can unlock breakthroughs.
 
 Coding agents are non-deterministic by nature and will produce different solutions to the same task. Your solution can differ from the one in the material. You should be able to explain how it works, identify its limitations and demonstrate that it meets the requirements.
