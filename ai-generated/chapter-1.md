@@ -24,7 +24,7 @@ By the end of this chapter, you will be able to
 
 ## Getting started
 
-Our starting point is a file containing four articles from Bloglist, the application we developed in Parts 4 and 5. We can therefore work through this chapter without starting the Bloglist server.
+The starter project includes a TypeScript file with data for four articles from Bloglist, the application we developed in Parts 4 and 5. You do not need to start the Bloglist server for this chapter.
 
 Check your development environment before installing the dependencies.
 
