@@ -1,189 +1,86 @@
+---
+layout: default
+title: "Full Stack Open: Part 15 - Agentic Workflows"
+---
+
 # Full Stack Open: Part 15 - Agentic Workflows
 
-Welcome to Part 15 of [Full Stack Open](https://fullstackopen.com/), dedicated to **Agentic Workflows**.
+Welcome to Part 15 of [Full Stack Open](https://fullstackopen.com/en/). In this part we study the use of **coding agents** in full stack development.
 
 ## Overview
 
-In Parts 0–14, we built web applications, tests, containers, and CI/CD pipelines by hand. In Part 1d, we also took a brief look at using language models as a "copilot" while remembering Brian Kernighan's debugging law: *if you cannot understand the code you wrote, you cannot debug it*.
+By a *coding agent* we mean a program that can carry out a software development task without you having to specify every step. The agents we use in this part rely on a language model to decide what to do next and on tools to carry out those decisions.
 
-In this part, we move from inline autocomplete to **AI coding agents**—systems that read repositories, edit multiple files, and iterate on compiler and test errors—and study how to integrate them into a disciplined software engineering workflow without sacrificing code quality, security, or ownership.
+For example, you can ask an agent to investigate a failing test. It might run the test, use the failure message to decide which files to examine and propose a change. If you approve the change, the agent can apply it and run the test again.
 
-Across five focused chapters, you will work inside a single submission repository (`fullstack-open-part15/`) organized into **two project directories**:
+In this example, the test already specifies the expected behaviour. Now suppose you ask the agent to implement and test a rule that allows blog titles of *at most 100 characters*. The agent might reject a title of exactly 100 characters and write a test that expects the rejection. The test then passes while the defect is present and fails when you correct it.
 
-| Project | Origin | Responsibility Across Part 15 |
-| :--- | :--- | :--- |
-| **`mini-agent/`** | Built from scratch by you (Chapters 1, 2 & 4) | **Getting Started, Under the Hood & Programmatic Subagents (`15.1`–`15.6*`, `15.12*`):** Verify `/v1` model swapping, vibe-code and test a small utility in `src/sandbox/`, build a minimal TypeScript coding agent with workspace-confined tools, run a multi-trial reliability eval, and add a read-only `delegate_explore` subagent. |
-| **`bloglist-legacy/`** | Copied from `testing-material/bloglist-legacy/` (`15.7`) | **Brownfield Code, Specs & Developing for Agents (Chapters 3–5, `15.7`–`15.15`):** Audit and repair AI-slop defects (`15.7`–`15.8`), add `AGENTS.md`, a verify Skill, a deterministic `guard-agent.ts` hook, Dev Containers & CI (`15.9`), ship spec-driven Bookmarks (`15.10`–`15.11`) with fresh-context diff review (`15.12*`), and expose `BlogService` via MCP `stdio`, provenance envelopes, and a `--json` CLI (`15.13`–`15.15`). |
+As the developer, you are responsible for specifying the intended behaviour, deciding what the agent is authorised to do and verifying the result independently.
 
-> **Note on the prose reference app:** [`testing-material/notes-reference/`](../testing-material/notes-reference/README.md) contains the final, runnable state of the lightweight **Notes** walkthrough app (`AGENTS.md`, plain-Markdown spec, Skill, type-checked ESLint, symlink-safe Zod persistence, MCP `stdio` + Streamable HTTP, and `--json` CLI) used for teaching examples. It is a read-only reference—your own exercises live inside `mini-agent/` and `bloglist-legacy/`.
+The part consists of **five chapters**. We will first familiarize ourselves with using a coding agent. We will then build a simple one of our own in TypeScript. We will then return to the Bloglist application from Parts 4 and 5 to investigate a defect and implement a new feature with an agent. In the final chapter we will develop interfaces through which an agent can use Bloglist and explore more complex workflows.
 
-### Prerequisites and Submissions
+## How to study this part
 
-Before starting, you should be comfortable with **Parts 0–5** (HTTP fundamentals, React, Node.js / Express, `node:test`, Vitest / React Testing Library, and Playwright E2E) and **Part 9** (TypeScript). Part 15 uses **Node.js 24 LTS (`>= 24.2`)**. Parts 12 (Containers) and 13 (Relational Databases) are **not** required—the Docker Dev Container and SQLite pieces used in `bloglist-legacy/` are introduced inline as we need them.
+**In this part, you are expected to use a coding agent.** Before asking the agent to implement a feature, decide what the program should do and how you will check the result. You can often describe a test case even if you do not yet know how to write the code. See also [Using LLMs](https://courses.mooc.fi/org/uh-cs/courses/full-stack-open-nextjs/chapter-1#7f84feeb-using-llms) in the Next.js material.
 
-You do **not** need a paid subscription to complete this part. Every exercise works with free/student cloud tiers (GitHub Student Developer Pack, Google AI Studio / Gemini CLI, OpenAI / Codex CLI, Anthropic / Claude) **or** 100% locally on your own machine using Ollama + Ministral 3—and you can switch models between exercises without changing your workflow.
+Use the learning objective of each exercise to decide which steps to carry out yourself and which to delegate to the agent.
 
-There are **15 exercises (`15.1`–`15.15`)** in this part (exercises marked with `*`—`15.6*` and `15.12*`—are stretch exercises). Submit all of them to a **single GitHub repository** (for example, `fullstack-open-part15`):
+If the aim is to practise regression testing, choose the input and work out the expected result yourself. In the example above, a title of exactly 100 characters distinguishes *at most 100* from *fewer than 100*. The requirement tells you that the application should accept this title. If you need help writing the assertion in TypeScript, you can ask the agent to find a similar test in the project and explain how it works.
 
-```text
-fullstack-open-part15/
-├── .gitignore
-├── .devcontainer/
-│   └── devcontainer.json          # Copied/adapted from bloglist-legacy/.devcontainer/ (root mount keeps .git/ intact!)
-├── .github/
-│   └── workflows/ci.yml           # Adapted from bloglist-legacy/ci.example.yml
-├── mini-agent/                    # Chapters 1, 2 & 4
-│   ├── src/
-│   │   ├── check-llm.ts           # Ex 15.1
-│   │   ├── sandbox/               # Ex 15.2–15.3 (vibe-coded micro-module + edge-case node:test suite)
-│   │   ├── tools.ts               # Ex 15.4–15.5, 15.12*
-│   │   ├── agent.ts               # Ex 15.4–15.5
-│   │   ├── agent.test.ts          # Ex 15.5
-│   │   └── eval.ts                # Ex 15.6*
-│   ├── fixtures/                  # Ex 15.6*
-│   ├── package.json
-│   └── tsconfig.json
-└── bloglist-legacy/               # Chapters 3–5 (copied from testing-material/bloglist-legacy/)
-    ├── .agents/skills/verify-change/SKILL.md   # Ex 15.9
-    ├── .vscode/mcp.json           # Ex 15.13
-    ├── AGENTS.md                  # Ex 15.9
-    ├── AUDIT.md                   # Ex 15.7
-    ├── eslint.config.mjs          # Pre-installed in starter
-    ├── scripts/
-    │   ├── guard-agent.ts         # Ex 15.9
-    │   └── review-diff.ts         # Ex 15.12*
-    ├── specs/
-    │   └── bookmarks.md           # Ex 15.10
-    ├── shared/schemas.ts          # Extended in Ex 15.11
-    ├── src/
-    │   ├── services/blog-service.ts  # Pre-installed in starter
-    │   ├── routes/                # blogs.ts, login.ts, users.ts (+ bookmarks.ts in Ex 15.11)
-    │   ├── utils/                 # middleware.ts (+ comments-envelope.ts in Ex 15.14)
-    │   ├── mcp.ts & mcp.test.ts   # Ex 15.13–15.14
-    │   └── cli.ts & cli.test.ts   # Ex 15.15
-    ├── frontend/
-    └── e2e/
-```
+We recommend the following working practices.
+
+- **When investigating a defect**, try to explain it yourself before asking the agent. If your explanations differ, look for a way to tell them apart. If you suspect that the server omitted a value and the agent suggests that the frontend failed to display it, inspect the response in the browser's *Network* tab.
+- **Before approving a change**, inspect the affected files and commands. Review changes to tests as carefully as changes to the implementation. This will help you get a better feel for what an LLM is or is not capable of doing.
+- **If successive attempts fail**, reduce the problem to the smallest example that reproduces it. Use that example to decide what information the agent needs for another attempt: Sometimes a fresh context with different information can unlock breakthroughs.
+
+Coding agents are non-deterministic by nature and will produce different solutions to the same task. Your solution can differ from the one in the material. You should be able to explain how it works, identify its limitations and demonstrate that it meets the requirements.
+
+## Learning Objectives
+
+By the end of this part, you should be able to use a range of language models, decide which development tasks to delegate to a coding agent and evaluate the resulting changes independently. The objectives below correspond to the five chapters.
+
+1. [Getting Started, Models, and Vibe Coding](chapter-1.md) · 15.1–15.3<br>
+   Set up a coding agent and explain what information reaches the model. Evaluate a prototype you develop with the agent by writing a test of your own.
+2. [Coding Agents Under the Hood](chapter-2.md) · 15.4–15.6<br>
+   Build your own coding agent in TypeScript. Trace a tool call, require approval for edits and test runs, and assess how reliably your agent repairs a defect.
+3. [Taming Brownfield Code, Sandboxing, and Guardrails](chapter-3.md) · 15.7–15.9<br>
+   Use an agent to investigate a defect across the frontend and backend. Write a regression test and document how to verify the correction.
+4. [Spec-Driven Development and Multi-Agent Workflows](chapter-4.md) · 15.10–15.12<br>
+   Specify and implement a feature, then check an agent's review against the running application. Explain how a parent agent and a subagent share information in a multi-agent workflow.
+5. [Developing for Agents: Domain Cores, MCP, and CLIs](chapter-5.md) · 15.13–15.15<br>
+   Give an agent access to an existing application through the Model Context Protocol (MCP) and a command line interface (CLI). Test which operations each interface permits.
+
+## Prerequisites and Submissions
+
+The exercises assume familiarity with React, Node.js, Express and automated testing at the level of **Parts 0–5**, as well as the TypeScript covered in [Part 9](https://courses.mooc.fi/org/uh-cs/courses/full-stack-open-typescript). We introduce SQLite as we need it. No previous experience with coding agents is required.
+
+For the exercises you will need Git, **Node.js 24.3.0 or later** and **npm 8.0.0 or later**. The [latest LTS release of Node.js](https://nodejs.org/en/download) includes npm.
+
+You can complete the exercises without a paid subscription. [Chapter 1 compares the available options](chapter-1.md#choosing-a-coding-agent-and-a-model-api).
 
 ### Exercise Summary (`15.1`–`15.15`)
 
-| Chapter | Exercise | Title | Target |
-| :--- | :--- | :--- | :--- |
-| **Ch 1 (`15a`)** | `15.1` | Coding Agent Setup & `/v1` Endpoint Probe | `mini-agent/src/check-llm.ts`, root `.gitignore` |
-| **Ch 1 (`15a`)** | `15.2` | Rapid Vibe-Coding Inside `mini-agent/src/sandbox/` | `mini-agent/src/sandbox/` |
-| **Ch 1 (`15a`)** | `15.3` | Diff Audit, Edge-Case `node:test` Suite & Three-Strike Reset | `mini-agent/src/sandbox/*.test.ts` |
-| **Ch 2 (`15b`)** | `15.4` | Minimal Read-Only Agent Loop | `mini-agent/src/tools.ts`, `agent.ts` |
-| **Ch 2 (`15b`)** | `15.5` | Unique-Match `edit_file`, Bounded `run_tests` & Offline Unit Tests | `mini-agent/src/tools.ts`, `agent.ts`, `agent.test.ts` |
-| **Ch 2 (`15b`)** | `15.6*` | Live Closed-Loop Bug Fix & Multi-Run Reliability Eval | `mini-agent/fixtures/`, `mini-agent/src/eval.ts` |
-| **Ch 3 (`15c`)** | `15.7` | Unspoiled Brownfield Audit & Red Regression Tests | `bloglist-legacy/AUDIT.md`, failing tests |
-| **Ch 3 (`15c`)** | `15.8` | Plan-First Brownfield Remediation | `bloglist-legacy/` |
-| **Ch 3 (`15c`)** | `15.9` | `AGENTS.md`, Verify Skill & Deterministic `guard-agent.ts` Hook | `bloglist-legacy/AGENTS.md`, `.agents/skills/verify-change/SKILL.md`, `scripts/guard-agent.ts`, root `.devcontainer/` & `.github/workflows/ci.yml` |
-| **Ch 4 (`15d`)** | `15.10` | Ambiguity Discovery & Plain-Markdown Spec | `bloglist-legacy/specs/bookmarks.md` |
-| **Ch 4 (`15d`)** | `15.11` | Spec-Driven Bookmarks Implementation (`<300` LOC) | `bloglist-legacy/` |
-| **Ch 4 (`15d`)** | `15.12*` | Programmatic Subagents: Read-Only `delegate_explore` & Fresh-Context `review-diff.ts` | `mini-agent/src/tools.ts`, `bloglist-legacy/scripts/review-diff.ts` |
-| **Ch 5 (`15e`)** | `15.13` | Bloglist `stdio` MCP SDK v2 Server, `InMemoryTransport` Tests & Host Config | `bloglist-legacy/src/mcp.ts`, `mcp.test.ts`, `.vscode/mcp.json` |
-| **Ch 5 (`15e`)** | `15.14` | Architectural Prompt-Injection Defense: Provenance Envelopes & `--read-only` Capability Isolation | `bloglist-legacy/src/utils/comments-envelope.ts`, `mcp.ts`, `mcp.test.ts` |
-| **Ch 5 (`15e`)** | `15.15` | Agent-Ergonomic `--json` CLI, `execFile` Subprocess Tests & Token-Overhead Benchmark | `bloglist-legacy/src/cli.ts`, `cli.test.ts` |
+Complete the exercises in order, as later exercises build on earlier solutions. Submit your work in **one Git repository**, for example `fullstack-open-part15`, with the following two project directories.
 
-## Chapters
+| Project | Exercises |
+| --- | --- |
+| [mini-agent](mini-agent/) | **15.1–15.6** · Use the same TypeScript project for the exercises in Chapters 1 and 2. |
+| [bloglist-legacy](../testing-material/bloglist-legacy/) | **15.7–15.15** · Add Bloglist alongside `mini-agent` in Chapter 3. Continue working on this copy in Chapters 4 and 5. |
 
-<style>
-  .card-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 20px;
-    margin: 25px 0;
-  }
-  .card {
-    border: 1px solid #e1e4e8;
-    border-radius: 8px;
-    padding: 24px;
-    background: #ffffff;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.04);
-    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-  }
-  .card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.08);
-    border-color: #159957;
-  }
-  .card h3 {
-    margin-top: 0;
-    margin-bottom: 8px;
-    color: #159957;
-    font-size: 1.25rem;
-  }
-  .card p {
-    color: #606c71;
-    font-size: 0.95rem;
-    line-height: 1.5;
-    flex-grow: 1;
-    margin-bottom: 20px;
-  }
-  .card-btn {
-    display: inline-block;
-    padding: 10px 18px;
-    color: #ffffff !important;
-    background: linear-gradient(135deg, #159957, #155799);
-    border-radius: 6px;
-    text-decoration: none !important;
-    font-weight: 600;
-    font-size: 0.9rem;
-    text-align: center;
-  }
-  .card-btn:hover {
-    opacity: 0.95;
-    text-decoration: none;
-  }
-</style>
+Chapters 1 and 3 explain how to set up each project. Use the supplied version of Bloglist even if you have completed the Bloglist exercises in Parts 4 and 5.
 
-<div class="card-grid">
-  <div class="card">
-    <div>
-      <h3>Chapter 1 (15a)</h3>
-      <p><strong>Getting Started, Models, and Vibe Coding (Ex 15.1–15.3)</strong><br>Set up a local or free/student coding agent, verify <code>/v1</code> model swapping and <code>num_ctx</code>, vibe-code inside <code>mini-agent/src/sandbox/</code>, and catch hidden edge cases with <code>node:test</code> and the three-strike reset rule.</p>
-    </div>
-    <a class="card-btn" href="chapter-1.md">Go to Chapter 1 &rarr;</a>
-  </div>
+We use the [Notes application](../testing-material/notes-reference/) to illustrate techniques that you will apply to Bloglist. Notes is a reference application. Leave it out of your submission.
 
-  <div class="card">
-    <div>
-      <h3>Chapter 2 (15b)</h3>
-      <p><strong>Coding Agents Under the Hood (Ex 15.4–15.6*)</strong><br>Build <code>mini-agent/</code> in TypeScript with workspace-confined read/search tools, unique-match <code>edit_file</code>, bounded <code>run_tests</code>, and <code>maxTurns</code>, then measure real-world reliability with a multi-run <code>os.tmpdir()</code> eval harness.</p>
-    </div>
-    <a class="card-btn" href="chapter-2.md">Go to Chapter 2 &rarr;</a>
-  </div>
+### What to submit
 
-  <div class="card">
-    <div>
-      <h3>Chapter 3 (15c)</h3>
-      <p><strong>Taming Brownfield Code, Sandboxing, and Guardrails (Ex 15.7–15.9)</strong><br>Audit <code>bloglist-legacy/</code> and prove AI-slop bugs with red tests first, remediate cross-layer contract drift, and lock in <code>AGENTS.md</code>, a verify Skill, a deterministic <code>guard-agent.ts</code> hook, Dev Containers, and CI.</p>
-    </div>
-    <a class="card-btn" href="chapter-3.md">Go to Chapter 3 &rarr;</a>
-  </div>
+Include the source code, tests and written answers requested in the numbered exercises. The examples and questions in the text are for independent study.
 
-  <div class="card">
-    <div>
-      <h3>Chapter 4 (15d)</h3>
-      <p><strong>Spec-Driven and Multi-Agent Workflows (Ex 15.10–15.12*)</strong><br>Run ambiguity discovery and write a plain-Markdown spec for Bookmarks, ship a focused <code>&lt;300</code> LOC implementation, and build programmatic subagents for read-only exploration and fresh-context diff review.</p>
-    </div>
-    <a class="card-btn" href="chapter-4.md">Go to Chapter 4 &rarr;</a>
-  </div>
+**Do not submit chat transcripts.** Describe your reasoning in your own words and include enough information for another developer to repeat your checks. Compare the following two accounts of *fixing a test*.
 
-  <div class="card">
-    <div>
-      <h3>Chapter 5 (15e)</h3>
-      <p><strong>Developing for Agents: MCP, Security, and CLIs (Ex 15.13–15.15)</strong><br>Expose <code>BlogService</code> via an MCP SDK v2 <code>stdio</code> server tested with <code>InMemoryTransport</code>, defend against indirect prompt injection with provenance envelopes and <code>--read-only</code> isolation, and benchmark a <code>--json</code> CLI.</p>
-    </div>
-    <a class="card-btn" href="chapter-5.md">Go to Chapter 5 &rarr;</a>
-  </div>
-</div>
+> I asked the agent to fix the test and it passed.
 
----
+> The test still passed when I removed the call to save the note. I added a check that the note appears in the list after a reload. The test now fails if I remove the call.
 
-## License
+The second account identifies a defect the original test failed to detect. It also describes an experiment another developer can ***reproduce*** to verify that the revised test detects the defect.
 
-This project is licensed under the [MIT License](../LICENSE).
+[Chapter 1: Getting Started, Models, and Vibe Coding →](chapter-1.md)
