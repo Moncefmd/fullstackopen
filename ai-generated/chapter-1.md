@@ -35,7 +35,11 @@ npm --version
 
 You need **Node.js 24.3.0 or later** and **npm 8.0.0 or later**. The starter tests use [`mock.property`](https://nodejs.org/en/blog/release/v24.3.0), which was introduced in Node.js 24.3.0. If either version is too old, install the [latest LTS release of Node.js](https://nodejs.org/en/download). It includes npm.
 
-Create a directory for your work on Part 15. Copy [mini-agent](mini-agent/) into it, including the lockfile and the `.gitignore` file. If the directory for Part 15 is not yet a Git repository, run `git init` there. Run the following commands in `mini-agent`.
+Create a directory for your work on Part 15. If it is not already a Git repository, run `git init` there.
+
+[Download the course repository as a ZIP file](https://github.com/Moncefmd/fullstackopen/archive/65ca2531cf13ee64c780b3369cdba05f3133fca5.zip) and extract it. In the `ai-generated` directory you will find the [`mini-agent` starter project](https://github.com/Moncefmd/fullstackopen/tree/65ca2531cf13ee64c780b3369cdba05f3133fca5/ai-generated/mini-agent). Copy the entire `mini-agent` directory into your Part 15 directory, including `package-lock.json` and `.gitignore`.
+
+Run the following commands in your copy of `mini-agent`.
 
 ```sh
 npm ci
